@@ -11,6 +11,16 @@ class World {
  public:
   World() : restServer(ecs_rest_server_init(world, nullptr)) {
     world.import<flecs::stats>();
+
+        world.component<std::string>()
+        .opaque(flecs::String) // Opaque type that maps to string
+            .serialize([](const flecs::serializer *s, const std::string *data) {
+                const char *str = data->c_str();
+                return s->value(flecs::String, &str); // Forward to serializer
+            })
+            .assign_string([](std::string* data, const char *value) {
+                *data = value; // Assign new value to std::string
+            });
   }
 
   ~World() {
@@ -40,9 +50,9 @@ class World {
   }
 
   bool registerStringComponent(const std::string& name) {
-    // TODO: implement
-    (void)name;
-    return false;
+    world.component(name.c_str()).member<std::string>("value");
+
+    return true;
   }
 
   bool progress(double deltaTime) { return world.progress(static_cast<float>(deltaTime)); }
