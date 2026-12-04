@@ -1,14 +1,17 @@
 import { describe, expect, test } from "vitest";
 
+import { field, filter, readWrite, writeOnly } from "#/.";
 import { World } from "#/testWorld";
+import { z } from "zod";
+
 describe("Queries with fixed sources", () => {
   test("We can set a fixed source for terms", () => {
     using world = new World();
 
-    const position = world.component<number>("position");
-    const velocity = world.component<number>("velocity");
-    const deltaTime = world.component<number>("deltaTime");
-    const paused = world.component<boolean>("paused");
+    const position = world.component("position", z.number());
+    const velocity = world.component("velocity", z.number());
+    const deltaTime = world.component("deltaTime", z.number());
+    const paused = world.component("paused", z.boolean());
 
     const game = world.entity("game").set(deltaTime, 0.01).set(paused, false);
 
@@ -20,9 +23,9 @@ describe("Queries with fixed sources", () => {
     const query = world.query(
       position,
       velocity,
-      Fiecs.field(deltaTime).source(game),
-      Fiecs.field(paused).source("game"), // we can use the name here as well
-      Fiecs.filter(isEnabled).source(player), // we can also set source on a filter
+      field(deltaTime).source(game),
+      field(paused).source("game"), // we can use the name here as well
+      filter(isEnabled).source(player), // we can also set source on a filter
     );
 
     const e = world.entity().set(position, 0).set(velocity, 3);
@@ -50,8 +53,11 @@ describe("Queries with fixed sources", () => {
   test("We can make queries with only fixed source terms", () => {
     using world = new World();
 
-    const deltaTime = world.component<number>("deltaTime");
-    const bonuses = world.component<{ speedup: number }>("bonuses");
+    const deltaTime = world.component("deltaTime", z.number());
+    const bonuses = world.component(
+      "bonuses",
+      z.object({ speedup: z.number() }),
+    );
     const withBonus = world.tag();
 
     const game = world
@@ -62,9 +68,9 @@ describe("Queries with fixed sources", () => {
     const playerStatus = world.entity().set(bonuses, { speedup: 2 });
 
     const query = world.query(
-      Fiecs.field(deltaTime).source(game),
-      Fiecs.writeOnly(world.pair(withBonus, deltaTime)).source(game), // fixed source means ReadOnly pr default
-      Fiecs.field(bonuses).source(playerStatus),
+      field(deltaTime).source(game),
+      writeOnly(world.pair(withBonus, deltaTime)).source(game), // fixed source means ReadOnly pr default
+      field(bonuses).source(playerStatus),
     );
 
     // This will match once if the sources have the required components,
@@ -91,8 +97,8 @@ describe("Queries with fixed sources", () => {
   test("Fixed source queries with wildcards may match multiple times", () => {
     using world = new World();
 
-    const resourceStore = world.component<number>("resourceStore");
-    const allResourcesBonus = world.component<number>("allResourcesBonus");
+    const resourceStore = world.component("resourceStore", z.number());
+    const allResourcesBonus = world.component("allResourcesBonus", z.number());
 
     const game = world.entity("game").set(allResourcesBonus, 3);
 
@@ -100,8 +106,8 @@ describe("Queries with fixed sources", () => {
 
     // the query does not have to match at query creation, only on iteration
     const query = world.query(
-      Fiecs.field(allResourcesBonus).source(game),
-      Fiecs.readWrite(world.pair(resourceStore, world.wildcard)).source(player),
+      field(allResourcesBonus).source(game),
+      readWrite(world.pair(resourceStore, world.wildcard)).source(player),
     );
 
     const gold = world.entity();

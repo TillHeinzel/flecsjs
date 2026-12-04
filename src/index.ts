@@ -5,8 +5,16 @@ export type {
   NativeFunctionName,
 } from "./Backend/NativeWorldWrapper";
 
-export type { Component, Entity, Wildcard } from "./API/Entity";
+export { wildcard } from "./API/BasicTypes";
+export type { Component, Entity, Id, Wildcard } from "./API/BasicTypes";
 
-export { wildcard } from "./API/Entity";
+export * from "#/API/QueryTerms";
 
-export { type Id } from "#/API/types";
+export {
+  NoAccess,
+  Query,
+  QueryWithEntityAccess,
+  ReadOnly,
+  ReadWrite,
+  WriteOnly,
+} from "#/API/Query";

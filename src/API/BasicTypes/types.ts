@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { Component, Entity, Tag, Wildcard } from "./Entity";
+import { Component, Entity, Tag } from "./Entity";
 import { Pair } from "./Pair";
+import { Wildcard } from "./Wildcard";
 
 export type AnyComponent = Component<z.ZodType>;
 
@@ -57,7 +58,7 @@ export type AnyUntypedIdWithExternals =
 
 export type AnyTypedIdWithExternals<T> = AnyTypedId<T> | [Component<T>, string];
 
-export type AnySingleIndex = Entity | Component<unknown> | Wildcard;
+export type AnySingleIndex = Entity | AnyComponent | Wildcard;
 
 export type AnyPairIndexObject =
   | Pair<Entity, Entity>

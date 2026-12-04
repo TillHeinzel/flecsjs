@@ -5,9 +5,11 @@ import {
   NativeWorldWrapper,
 } from "../Backend/NativeWorldWrapper";
 
-import { Component, Entity, wildcard } from "./Entity";
-import { Pair } from "./Pair";
-import { AnySingleIndex } from "./types";
+import { Component, Entity, wildcard } from "./BasicTypes";
+import { Pair } from "./BasicTypes/Pair";
+import { AnySingleIndex } from "./BasicTypes/types";
+import { makeQuery, QueryType } from "./Query";
+import { MapToTerms, mapToTerms, QueryTermAble } from "./QueryTerms";
 
 export class World<
   M extends FlecsModule = FlecsModule,
@@ -89,7 +91,7 @@ export class World<
     throw new Error("not implemented");
   }
 
-  tag(name: string): Entity {
+  tag(name?: string): Entity {
     throw new Error("not implemented");
   }
 
@@ -141,10 +143,16 @@ export class World<
   }
 
   toJson(): string {
-    return "";
+    throw new Error("not implemented");
   }
 
-  fromJson(json: string) {}
+  fromJson(json: string) {
+    throw new Error("not implemented");
+  }
+
+  query<Ts extends QueryTermAble[]>(...terms: Ts): QueryType<MapToTerms<Ts>> {
+    return makeQuery("noCache", mapToTerms(terms));
+  }
 }
 
 export type MappedComponents<T extends { [k: string]: z.ZodType }> = {

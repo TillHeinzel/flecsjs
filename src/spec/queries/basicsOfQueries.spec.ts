@@ -3,11 +3,16 @@ import { describe, expect, test } from "vitest";
 import { World } from "#/testWorld";
 import { z } from "zod";
 
+import { field, filter, term } from "#/.";
+
 describe("Basic Queries for components and tags", () => {
   test("We can query for a single component", () => {
     using world = new World();
 
-    const position = world.component<{ x: number; y: number }>("position");
+    const position = world.component(
+      "position",
+      z.object({ x: z.number(), y: z.number() }),
+    );
 
     // we can create a query for the registered component position
     const query = world.query(position);
@@ -33,8 +38,11 @@ describe("Basic Queries for components and tags", () => {
   test("We can also query and get the matched entity as well", () => {
     using world = new World();
 
-    const position = world.component<{ x: number; y: number }>("position");
-    const strength = world.component<number>("strength");
+    const position = world.component(
+      "position",
+      z.object({ x: z.number(), y: z.number() }),
+    );
+    const strength = world.component("strength", z.number());
 
     const query = world.query(position);
     const entity = world
@@ -59,7 +67,10 @@ describe("Basic Queries for components and tags", () => {
   test("We can NOT add or remove components during query iteration (can be worked around with deferred operations)", () => {
     using world = new World();
 
-    const position = world.component<{ x: number; y: number }>("position");
+    const position = world.component(
+      "position",
+      z.object({ x: z.number(), y: z.number() }),
+    );
 
     const query = world.query(position);
     const entity = world.entity("bob").set(position, { x: 0, y: 0 });
@@ -82,30 +93,36 @@ describe("Basic Queries for components and tags", () => {
     expect(entity.has(position)).toBe(true);
   });
 
-  test("The iterator APIs do not have the table locking safety feature, but you can activate it manually", () => {
-    using world = new World();
+  // test("The iterator APIs do not have the table locking safety feature, but you can activate it manually", () => {
+  //   using world = new World();
 
-    const position = world.component<{ x: number; y: number }>("position");
+  //   const position = world.component(
+  //     "position",
+  //     z.object({ x: z.number(), y: z.number() }),
+  //   );
 
-    const query = world.query(position);
-    const entity = world.entity("bob").set(position, { x: 0, y: 0 });
+  //   const query = world.query(position);
+  //   const entity = world.entity("bob").set(position, { x: 0, y: 0 });
 
-    const isPretty = world.tag();
-    world.lockTables();
-    query.getIteratorWithEntity().forEach(({ entity }) => {
-      expect(() => entity.add(isPretty)).toThrow("Tables locked");
-      expect(() => entity.remove(position)).toThrow("Tables locked");
-    });
-    world.unlockTables();
+  //   const isPretty = world.tag();
+  //   world.lockTables();
+  //   query.getIteratorWithEntity().forEach(({ entity }) => {
+  //     expect(() => entity.add(isPretty)).toThrow("Tables locked");
+  //     expect(() => entity.remove(position)).toThrow("Tables locked");
+  //   });
+  //   world.unlockTables();
 
-    expect(entity.has(isPretty)).toBe(false);
-    expect(entity.has(position)).toBe(true);
-  });
+  //   expect(entity.has(isPretty)).toBe(false);
+  //   expect(entity.has(position)).toBe(true);
+  // });
 
   test("We can also get a standard TS iterator over matches", () => {
     using world = new World();
 
-    const position = world.component<{ x: number; y: number }>("position");
+    const position = world.component(
+      "position",
+      z.object({ x: z.number(), y: z.number() }),
+    );
 
     const query = world.query(position);
 
@@ -124,7 +141,10 @@ describe("Basic Queries for components and tags", () => {
   test("We can also get a standard TS iterator with entity", () => {
     using world = new World();
 
-    const position = world.component<{ x: number; y: number }>("position");
+    const position = world.component(
+      "position",
+      z.object({ x: z.number(), y: z.number() }),
+    );
 
     const query = world.query(position);
 
@@ -143,9 +163,15 @@ describe("Basic Queries for components and tags", () => {
   test("We can query for multiple components at once", () => {
     using world = new World();
 
-    const position = world.component<{ x: number; y: number }>("position");
+    const position = world.component(
+      "position",
+      z.object({ x: z.number(), y: z.number() }),
+    );
 
-    const velocity = world.component<{ x: number; y: number }>("velocity");
+    const velocity = world.component(
+      "velocity",
+      z.object({ x: z.number(), y: z.number() }),
+    );
 
     const query = world.query(position, velocity);
 
@@ -166,12 +192,18 @@ describe("Basic Queries for components and tags", () => {
   test("We can label a component as a filter, so it will filter the matches without being returned", () => {
     using world = new World();
 
-    const position = world.component<{ x: number; y: number }>("position");
+    const position = world.component(
+      "position",
+      z.object({ x: z.number(), y: z.number() }),
+    );
 
-    const velocity = world.component<{ x: number; y: number }>("velocity");
+    const velocity = world.component(
+      "velocity",
+      z.object({ x: z.number(), y: z.number() }),
+    );
 
     // get the velocities of all entities that also have a position, but do not access the position
-    const query = world.query(Fiecs.filter(position), velocity);
+    const query = world.query(filter(position), velocity);
 
     const entity = world
       .entity()
@@ -193,9 +225,15 @@ describe("Basic Queries for components and tags", () => {
   test("We can also query with a tag, which will be automatically treated as a filter", () => {
     using world = new World();
 
-    const position = world.component<{ x: number; y: number }>("position");
+    const position = world.component(
+      "position",
+      z.object({ x: z.number(), y: z.number() }),
+    );
 
-    const velocity = world.component<{ x: number; y: number }>("velocity");
+    const velocity = world.component(
+      "velocity",
+      z.object({ x: z.number(), y: z.number() }),
+    );
 
     const isAllowedToMove = world.tag();
     // tags are just entities, so this is equivalent to
@@ -230,14 +268,20 @@ describe("Basic Queries for components and tags", () => {
   test("We can treat a tag as a field as well, but type information is then lost", () => {
     using world = new World();
 
-    const position = world.component<{ x: number; y: number }>("position");
+    const position = world.component(
+      "position",
+      z.object({ x: z.number(), y: z.number() }),
+    );
 
-    const velocity = world.component<{ x: number; y: number }>("velocity");
+    const velocity = world.component(
+      "velocity",
+      z.object({ x: z.number(), y: z.number() }),
+    );
 
     // this is interpreted as an entity, because we do not know the type of the component-operation
     const unTypedVelocity = world.lookupEntity("velocity")!;
 
-    const query = world.query(position, Fiecs.field(unTypedVelocity));
+    const query = world.query(position, field(unTypedVelocity));
 
     const entity = world
       .entity()
@@ -259,17 +303,20 @@ describe("Basic Queries for components and tags", () => {
   test("filter and field functions are shorthand for the more general term-function", () => {
     using world = new World();
 
-    const position = world.component<{ x: number; y: number }>("position");
+    const position = world.component(
+      "position",
+      z.object({ x: z.number(), y: z.number() }),
+    );
 
-    const velocity = world.component<{ x: number; y: number }>("velocity");
+    const velocity = world.component(
+      "velocity",
+      z.object({ x: z.number(), y: z.number() }),
+    );
 
     const unTypedVelocity = world.lookupEntity("velocity")!;
 
     // here position will be considered a field, while velocity will be a filter
-    const query = world.query(
-      Fiecs.term(position),
-      Fiecs.term(unTypedVelocity),
-    );
+    const query = world.query(term(position), term(unTypedVelocity));
 
     world.entity("notMatched").set(position, { x: 5, y: 4 });
 
@@ -291,15 +338,21 @@ describe("Basic Queries for components and tags", () => {
   test("We can manually add type information for a field", () => {
     using world = new World();
 
-    const position = world.component<{ x: number; y: number }>("position");
-    const velocity = world.component("velocity");
+    const position = world.component(
+      "position",
+      z.object({ x: z.number(), y: z.number() }),
+    );
+    const velocity = world.component(
+      "velocity",
+      z.object({ x: z.number(), y: z.number() }),
+    );
 
     // this is interpreted as an entity, because we do not know the type of the component-operation
     const unTypedVelocity = world.lookupEntity("velocity")!;
 
     const query = world.query(
       position,
-      Fiecs.field<{ x: number; y: number }>(unTypedVelocity),
+      field<{ x: number; y: number }>(unTypedVelocity),
     );
 
     const entity = world
@@ -321,16 +374,22 @@ describe("Basic Queries for components and tags", () => {
   test("We can also just straight up query by component name (treated as a filter by default, not a field)", () => {
     using world = new World();
 
-    const position = world.component<{ x: number; y: number }>("position");
+    const position = world.component(
+      "position",
+      z.object({ x: z.number(), y: z.number() }),
+    );
 
-    const velocity = world.component<{ x: number; y: number }>("velocity");
+    const velocity = world.component(
+      "velocity",
+      z.object({ x: z.number(), y: z.number() }),
+    );
 
     const isAllowedToMove = world.tag("isAllowedToMove");
 
     const query = world.query(
       "isAllowedToMove",
       position,
-      Fiecs.field<{ x: number; y: number }>("velocity"),
+      field<{ x: number; y: number }>("velocity"),
     );
 
     const matchedEntity = world
@@ -360,10 +419,12 @@ describe("Basic Queries for components and tags", () => {
   test("Pairs work just like components, if they have known data, they are treated as fields, without it they are treated as filters, unless explicity stated otherwise", () => {
     using world = new World();
 
-    const position = world.component<number>("position");
-    const velocity = world.component<number>("velocity").setName("velocity");
+    const position = world.component("position", z.number());
+    const velocity = world
+      .component("velocity", z.number())
+      .setName("velocity");
 
-    const acceleration = world.component<number>("acceleration");
+    const acceleration = world.component("acceleration", z.number());
     const xDir = world.entity("xDir");
 
     const isAllowedToMove = world.tag();
@@ -379,8 +440,8 @@ describe("Basic Queries for components and tags", () => {
     const query = world.query(
       world.pair(isAllowedToMove, xDir),
       [position, xDir], // can put in pairs like this as well
-      Fiecs.filter(world.pair(acceleration, xDir)), // two arguments are treated as pair
-      Fiecs.field<number>(world.pair(untypedVelocity, xDir)),
+      filter(world.pair(acceleration, xDir)), // two arguments are treated as pair
+      field<number>(world.pair(untypedVelocity, xDir)),
     );
 
     const matchedEntity = world

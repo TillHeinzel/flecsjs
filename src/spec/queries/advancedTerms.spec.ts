@@ -3,6 +3,8 @@ import { describe, expect, test } from "vitest";
 import { World } from "#/testWorld";
 import { z } from "zod";
 
+import { not, oneOf, optional } from "#/.";
+
 describe("Advanced Filters", () => {
   test("We can exclude certain things with the not-operator", () => {
     using world = new World();
@@ -15,7 +17,7 @@ describe("Advanced Filters", () => {
     const query = world.query(
       position,
       velocity,
-      Fiecs.not(frozen), // not-terms are always filters and cannot be turned to fields, because they don't actually match anything specific
+      not(frozen), // not-terms are always filters and cannot be turned to fields, because they don't actually match anything specific
     );
 
     const matchedEntity = world.entity().set(position, 0).set(velocity, 5);
@@ -45,9 +47,9 @@ describe("Advanced Filters", () => {
 describe("Advanced Fields", () => {
   test("We can add optional fields that may or may not be populated", () => {
     using world = new World();
-    const position = world.component<number>("position");
-    const velocity = world.component<number>("velocity");
-    const acceleration = world.component<number>("acceleration");
+    const position = world.component("position", z.number());
+    const velocity = world.component("velocity", z.number());
+    const acceleration = world.component("acceleration", z.number());
 
     // query position and velocity and acceleration if its there
     const query = world.query(
@@ -56,7 +58,7 @@ describe("Advanced Fields", () => {
       // optional terms are always fields,
       // and cannot be filters, because they don't constrain anything.
       // they are readonly by default
-      Fiecs.optional(acceleration),
+      optional(acceleration),
     );
 
     const withCaffeine = world
@@ -85,14 +87,14 @@ describe("Advanced Fields", () => {
 
   test(`We can use the oneOf operator to create multi-option fields`, () => {
     using world = new World();
-    const collects = world.component<number>("collects");
+    const collects = world.component("collects", z.number());
     const putsIn = world.tag();
-    const basket = world.component<{ val: number }>("basket");
-    const bucket = world.component<number>("bucket");
+    const basket = world.component("basket", z.object({ val: z.number() }));
+    const bucket = world.component("bucket", z.number());
 
     const query = world.query(
       world.pair(collects, world.wildcard),
-      Fiecs.oneOf(world.pair(putsIn, basket), world.pair(putsIn, bucket)),
+      oneOf(world.pair(putsIn, basket), world.pair(putsIn, bucket)),
     );
 
     // oneOf also works with components, tags, etc.

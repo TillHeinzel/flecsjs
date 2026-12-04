@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest";
 
+import { field } from "#/.";
 import { World } from "#/testWorld";
+import { z } from "zod";
 
 describe("Queries with wildcards", () => {
   test(`Querying for wildcard-pairs works similarly to querying without wildcard: if we know that there is data and what 
@@ -8,19 +10,19 @@ describe("Queries with wildcards", () => {
     filter unless otherwise specified by user.`, () => {
     using world = new World();
 
-    const collects = world.component<number>("collects");
+    const collects = world.component("collects", z.number());
     const putsIn = world.tag();
 
     const query = world.query(
       world.pair(collects, world.wildcard), // (component, *) -> has type of component -> field
-      Fiecs.field(world.pair(putsIn, world.wildcard)), // (tag, *) manually set to field, but data type unpredictable, so handled in user code
+      field(world.pair(putsIn, world.wildcard)), // (tag, *) manually set to field, but data type unpredictable, so handled in user code
     );
 
     const apples = world.entity();
     const pears = world.entity();
 
-    const basket = world.component<{ val: number }>("basket");
-    const bucket = world.component<number>("bucket");
+    const basket = world.component("basket", z.object({ val: z.number() }));
+    const bucket = world.component("bucket", z.number());
 
     const alice = world
       .entity()
@@ -69,7 +71,7 @@ describe("Queries with wildcards", () => {
 
     const apples = world.entity();
 
-    const query = world.query(Fiecs.field(world.pair(world.wildcard, apples)));
+    const query = world.query(field(world.pair(world.wildcard, apples)));
 
     const likes = world.tag();
     world.entity("jack").add([likes, apples]);
@@ -77,7 +79,7 @@ describe("Queries with wildcards", () => {
     const grows = world.tag();
     world.entity("tree").add([grows, apples]);
 
-    const poops = world.component<number>("poops");
+    const poops = world.component("poops", z.number());
     world.entity("horse").set([poops, apples], 5000);
 
     let matches = 0;
@@ -96,7 +98,7 @@ describe("Queries with wildcards", () => {
   test(`Plain wildcard queries are treated as fields by default, because they barely
          constrain anything, but there are probably not a lot of actual use-cases for these
          kinds of query. You can do it though. Things get weird`, () => {
-    // const world = new Fiecs.World();
+    // const world = new World();
     // const collect = world.component(z.array(z.string())).setName("collect");
     // const query = world.query2(
     //   collect,

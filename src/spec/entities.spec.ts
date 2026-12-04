@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
 import { z } from "zod";
 
+import { Id, wildcard } from "#/index";
 import { World } from "#/testWorld";
-import { Id, wildcard } from "../index";
 
 test("basic example", () => {
   using world = new World();

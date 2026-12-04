@@ -1,23 +1,25 @@
 import { describe, expect, test } from "vitest";
 
+import { field, noAccess, writeOnly } from "#/.";
 import { World } from "#/testWorld";
+import { z } from "zod";
 
 describe("Access modifiers", () => {
   test(`We can explicitly set the access modifiers for field-terms, which modifies which accessors the wrapper can have on iteration`, () => {
     using world = new World();
 
-    const position = world.component<number>("position");
-    const velocity = world.component<number>("velocity");
-    const acceleration = world.component<number>("acceleration");
+    const position = world.component("position", z.number());
+    const velocity = world.component("velocity", z.number());
+    const acceleration = world.component("acceleration", z.number());
     const cached = world.tag();
 
     //
-    // "ReadWrite"  | Fiecs.readWrite()      | field(...).readWrite()    | get and set
-    // "ReadOnly"   | Fiecs.readOnly()       | field(...).readOnly()     | get
-    // "WriteOnly"  | Fiecs.writeOnly()      | field(...).writeOnly()    | set
-    // "NoAccess"   | Fiecs.noAccess()       | field(...).noAccess()     | neither
-    // "FilterOnly" | Fiecs.filter()       | field(...).filterOnly()   | not part of the interface
-    // "Default"    | Fiecs.defaultAccess()  |field(...).defaultAccess() |
+    // "ReadWrite"  | readWrite()      | field(...).readWrite()    | get and set
+    // "ReadOnly"   | readOnly()       | field(...).readOnly()     | get
+    // "WriteOnly"  | writeOnly()      | field(...).writeOnly()    | set
+    // "NoAccess"   | noAccess()       | field(...).noAccess()     | neither
+    // "FilterOnly" | filter()       | field(...).filterOnly()   | not part of the interface
+    // "Default"    | defaultAccess()  |field(...).defaultAccess() |
     //
     // default is normally ReadWrite, but sometimes its ReadOnly,
     // when the source of the field is not the matched entity itself,
@@ -35,14 +37,14 @@ describe("Access modifiers", () => {
     world
       .query(
         field(position).access("ReadWrite"),
-        noAccess(velocity), // short for Fiecs.field(velocity).access("in")
+        noAccess(velocity), // short for field(velocity).access("in")
         field(acceleration).readOnly(), //
         writeOnly(world.pair(cached, velocity)),
       )
       .eachWithEntity((e, p, v, a, cache) => {
         // NoAccess can still access the underlying component,
         // but we'll have to fiddle to get the type
-        const vComp = v.getComponent()!.asComponent<number>()!;
+        const vComp = v.getComponent()!.asComponent(z.number())!;
 
         const velocity = e.get(vComp)!;
 

@@ -16,6 +16,7 @@
     "unit": "pnpm build:native:debug && vitest --project unit --ui --api.port 51204"
   },
   "dependencies": {
+    "@typescript/analyze-trace": "^0.11.1",
     "zod": "^4"
   },
   "devDependencies": {
