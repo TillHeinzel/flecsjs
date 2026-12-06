@@ -10,7 +10,7 @@ import {
 
 class EntityBase {
   constructor(
-    private path: string,
+    private entityId: string,
     private backend: BackendWorld,
   ) {}
 
@@ -142,8 +142,8 @@ export class Component<T> extends EntityBase {
 
   private schema: z.ZodType;
 
-  constructor(name: string, backend: BackendWorld, schema: z.ZodType) {
-    super(name, backend);
+  constructor(entityId: string, backend: BackendWorld, schema: z.ZodType) {
+    super(entityId, backend);
     this.schema = schema;
   }
 }

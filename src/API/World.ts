@@ -9,7 +9,7 @@ import { Component, Entity, wildcard } from "./BasicTypes";
 import { Pair } from "./BasicTypes/Pair";
 import { AnySingleIndex } from "./BasicTypes/types";
 import { makeQuery, QueryType } from "./Query";
-import { MapToTerms, mapToTerms, QueryTermAble } from "./QueryTerms";
+import { mapToTerms, MapToTerms, QueryTermAble } from "./QueryTerms";
 
 export class World<
   M extends FlecsModule = FlecsModule,
@@ -103,21 +103,21 @@ export class World<
   }
 
   lookupEntity(name: string): Entity | undefined {
-    return undefined;
+    throw new Error("not implemented");
   }
 
   set<Schema extends z.ZodType>(c: Component<Schema>, val: z.infer<Schema>) {
-    return this;
+    throw new Error("not implemented");
   }
 
   get<Schema extends z.ZodType>(
     c: Component<Schema>,
   ): z.infer<Schema> | undefined {
-    return undefined as unknown as z.infer<Schema>;
+    throw new Error("not implemented");
   }
 
   getChildren(): Entity[] {
-    return [];
+    throw new Error("not implemented");
   }
 
   registerComponents<T extends { [k: string]: z.ZodType }>(components: T) {
