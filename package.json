@@ -12,7 +12,7 @@
     "build:native": "emcmake cmake -S ./native -B ./build -DCMAKE_BUILD_TYPE=Release && cmake --build build",
     "build:native:debug": "emcmake cmake -S ./native -B ./build -DCMAKE_BUILD_TYPE=Debug && cmake --build build",
     "build": "tsdown",
-    "test": "pnpm build:native:debug && vitest run",
+    "test": "pnpm build:native:debug && vitest",
     "unit": "pnpm build:native:debug && vitest --project unit --ui --api.port 51204"
   },
   "dependencies": {

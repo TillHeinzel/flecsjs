@@ -21,32 +21,34 @@ class EntityBase {
   set<T>(id: AnyTypedIdWithExternals<T>, newVal: T): this;
   // set(id: AnyUntypedIdWithExternals, newVal: unknown): this;
   set(id: AnyIdWithExternals, newVal: unknown): this {
-    return this;
+    throw Error("not implemented");
   }
 
   get<T>(id: AnyTypedIdWithExternals<T>): T | undefined;
   get(id: AnyIdWithExternals): unknown;
   get<T>(id: AnyIdWithExternals) {
-    return undefined;
+    throw Error("not implemented");
   }
 
   add(t: AnyIdWithExternals): this {
-    return this;
+    throw Error("not implemented");
   }
 
   has(e: AnyIndexWithExternals): boolean {
-    return false;
+    throw Error("not implemented");
   }
 
   type(): string[] {
-    return [];
+    throw Error("not implemented");
   }
 
   remove(e: AnyIndexWithExternals): this {
-    return this;
+    throw Error("not implemented");
   }
 
-  clear() {}
+  clear() {
+    throw Error("not implemented");
+  }
 
   getName(): string {
     throw new Error("not implemented");
@@ -57,13 +59,19 @@ class EntityBase {
   }
 
   isAlive(): boolean {
-    return false;
+    throw Error("not implemented");
   }
 
-  destruct() {}
+  destruct() {
+    throw Error("not implemented");
+  }
 
-  disable() {}
-  enable() {}
+  disable() {
+    throw Error("not implemented");
+  }
+  enable() {
+    throw Error("not implemented");
+  }
 
   disableComponent(e: Entity | AnyComponent): this {
     throw new Error("not implemented");
@@ -110,7 +118,7 @@ class EntityBase {
   }
 
   isPair(): boolean {
-    return false;
+    throw Error("not implemented");
   }
 
   hasData(): boolean {
