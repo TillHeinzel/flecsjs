@@ -35,6 +35,32 @@ export interface BackendWorld {
   explorerRequest(method: string, request: string, body: string): string;
   registerStringComponent(name: string): boolean;
   callNative(fn: number): boolean;
+  entity(path: string): string;
+  lookup(path: string): string;
+  component(name: string): string;
+  pair(first: string, second: string): string;
+  name(id: string): string;
+  same(a: string, b: string): boolean;
+  pairHasData(id: string): boolean;
+  isPair(id: string): boolean;
+  add(entity: string, id: string): boolean;
+  remove(entity: string, id: string): boolean;
+  has(entity: string, id: string): boolean;
+  set(entity: string, id: string, value: string): boolean;
+  get(entity: string, id: string): string;
+  alive(id: string): boolean;
+  destruct(id: string): boolean;
+  clear(id: string): boolean;
+  setName(id: string, name: string): string;
+  path(id: string): string;
+  enable(id: string, enabled: boolean): boolean;
+  enableId(entity: string, id: string, enabled: boolean): boolean;
+  parent(id: string): string;
+  children(id: string): string;
+  targets(entity: string, relationship: string): string;
+  type(id: string): string;
+  toJson(): string;
+  fromJson(json: string): boolean;
 }
 
 /** The part of a wasm image's module that flecsjs relies on. */

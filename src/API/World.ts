@@ -84,40 +84,48 @@ export class World<
     name: string,
     schema: Schema,
   ): Component<z.infer<Schema>> {
-    throw new Error("not implemented");
+    return new Component(
+      this.backend.component(name),
+      this.backend,
+      schema,
+    );
   }
 
   entity(path?: string): Entity {
-    throw new Error("not implemented");
+    return new Entity(this.backend.entity(path ?? ""), this.backend);
   }
 
   tag(name?: string): Entity {
-    throw new Error("not implemented");
+    return new Entity(this.backend.entity(name ?? ""), this.backend);
   }
 
   pair<First extends AnySingleIndex, Second extends AnySingleIndex>(
     first: First,
     second: Second,
   ): Pair<First, Second> {
-    throw new Error("not implemented");
+    return new Pair(first, second);
   }
 
   lookupEntity(name: string): Entity | undefined {
-    throw new Error("not implemented");
+    const id = this.backend.lookup(name);
+    return id ? new Entity(id, this.backend) : undefined;
   }
 
   set<Schema extends z.ZodType>(c: Component<Schema>, val: z.infer<Schema>) {
-    throw new Error("not implemented");
+    c.set(c, val as unknown as Schema);
+    return c;
   }
 
   get<Schema extends z.ZodType>(
     c: Component<Schema>,
   ): z.infer<Schema> | undefined {
-    throw new Error("not implemented");
+    return c.get(c) as z.infer<Schema> | undefined;
   }
 
   getChildren(): Entity[] {
-    throw new Error("not implemented");
+    return JSON.parse(this.backend.children("")).map(
+      (id: string) => new Entity(id, this.backend),
+    );
   }
 
   registerComponents<T extends { [k: string]: z.ZodType }>(components: T) {
@@ -143,11 +151,11 @@ export class World<
   }
 
   toJson(): string {
-    throw new Error("not implemented");
+    return this.backend.toJson();
   }
 
   fromJson(json: string) {
-    throw new Error("not implemented");
+    this.backend.fromJson(json);
   }
 
   query<Ts extends QueryTermAble[]>(...terms: Ts): QueryType<MapToTerms<Ts>> {

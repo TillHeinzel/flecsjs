@@ -7,128 +7,152 @@ import {
   AnyTypedIdWithExternals,
   Id,
 } from "./types";
+import { Pair } from "./Pair";
+import { Wildcard } from "./Wildcard";
 
 class EntityBase {
   constructor(
-    private entityId: string,
-    private backend: BackendWorld,
+    public entityId: string,
+    public backend: BackendWorld,
   ) {}
 
   getId(): number {
-    throw Error("not implemented");
+    return Number(this.entityId.slice(1));
   }
 
   set<T>(id: AnyTypedIdWithExternals<T>, newVal: T): this;
   // set(id: AnyUntypedIdWithExternals, newVal: unknown): this;
   set(id: AnyIdWithExternals, newVal: unknown): this {
-    throw Error("not implemented");
+    const value = newVal instanceof Entity
+      ? JSON.stringify({ __entity: newVal.entityId })
+      : JSON.stringify(newVal);
+    this.backend.set(this.entityId, idRef(id), value);
+    return this;
   }
 
   get<T>(id: AnyTypedIdWithExternals<T>): T | undefined;
   get(id: AnyIdWithExternals): unknown;
   get<T>(id: AnyIdWithExternals) {
-    throw Error("not implemented");
+    if (!this.backend.has(this.entityId, idRef(id))) return undefined;
+    const value = JSON.parse(this.backend.get(this.entityId, idRef(id)));
+    const schema = schemaOf(id);
+    return schema ? schema.parse(value) as T : value as T;
   }
 
   add(t: AnyIdWithExternals): this {
-    throw Error("not implemented");
+    this.backend.add(this.entityId, idRef(t));
+    return this;
   }
 
   has(e: AnyIndexWithExternals): boolean {
-    throw Error("not implemented");
+    return this.backend.has(this.entityId, idRef(e));
   }
 
   type(): string[] {
-    throw Error("not implemented");
+    return JSON.parse(this.backend.type(this.entityId)).map((id: string) =>
+      this.backend.name(id),
+    );
   }
 
   remove(e: AnyIndexWithExternals): this {
-    throw Error("not implemented");
+    this.backend.remove(this.entityId, idRef(e));
+    return this;
   }
 
   clear() {
-    throw Error("not implemented");
+    this.backend.clear(this.entityId);
+    return this;
   }
 
   getName(): string {
-    throw new Error("not implemented");
+    return this.backend.name(this.entityId);
   }
 
   setName(name: string): this {
-    throw new Error("not implemented");
+    this.backend.setName(this.entityId, name);
+    return this;
   }
 
   isAlive(): boolean {
-    throw Error("not implemented");
+    return this.backend.alive(this.entityId);
   }
 
   destruct() {
-    throw Error("not implemented");
+    this.backend.destruct(this.entityId);
   }
 
   disable() {
-    throw Error("not implemented");
+    this.backend.enable(this.entityId, false);
   }
   enable() {
-    throw Error("not implemented");
+    this.backend.enable(this.entityId, true);
   }
 
   disableComponent(e: Entity | AnyComponent): this {
-    throw new Error("not implemented");
+    this.backend.enableId(this.entityId, idRef(e), false);
+    return this;
   }
 
   enableComponent(e: Entity | AnyComponent): this {
-    throw new Error("not implemented");
+    this.backend.enableId(this.entityId, idRef(e), true);
+    return this;
   }
 
   childOf(parent: Entity | AnyComponent): this {
-    throw new Error("not implemented");
+    return this.add([new Entity("flecs.core.ChildOf", this.backend), parent] as AnyIdWithExternals);
   }
 
   getParent(): Entity {
-    throw new Error("not implemented");
+    return new Entity(this.backend.parent(this.entityId), this.backend);
   }
 
   getChildren(): Entity[] {
-    throw new Error("not implemented");
+    return JSON.parse(this.backend.children(this.entityId)).map(
+      (id: string) => new Entity(id, this.backend),
+    );
   }
 
   getPath(): string {
-    throw new Error("not implemented");
+    return this.backend.path(this.entityId);
   }
 
   lookup(subPath: string): Entity | undefined {
-    throw new Error("not implemented");
+    const id = this.backend.lookup(`${this.getPath()}::${subPath}`);
+    return id ? new Entity(id, this.backend) : undefined;
   }
 
   isSameAs(other: AnyIdWithExternals): boolean {
-    throw new Error("not implemented");
+    return this.backend.same(this.entityId, idRef(other));
   }
 
   getTarget(relationship: AnyIdWithExternals): Entity | undefined {
-    throw new Error("not implemented");
+    return this.getTargets(relationship)[0];
   }
 
   getTargets(relationship: AnyIdWithExternals): Entity[] {
-    throw new Error("not implemented");
+    return JSON.parse(this.backend.targets(this.entityId, idRef(relationship))).map(
+      (id: string) => new Entity(id, this.backend),
+    );
   }
 
   each(f: (id: Id) => void): void {
-    throw new Error("not implemented");
+    JSON.parse(this.backend.type(this.entityId)).forEach((id: string) =>
+      f(new Entity(id, this.backend)),
+    );
   }
 
   isPair(): boolean {
-    throw Error("not implemented");
+    return false;
   }
 
   hasData(): boolean {
-    throw new Error("not implemented");
+    return false;
   }
 
   asComponent<Schema extends z.ZodType>(
     schema: Schema,
   ): Component<z.infer<Schema>> {
-    throw new Error("not implemented");
+    return new Component(this.entityId, this.backend, schema);
   }
 }
 
@@ -140,7 +164,7 @@ export class Entity extends EntityBase {
 export class Component<T> extends EntityBase {
   componentBrand_: undefined = undefined;
 
-  private schema: z.ZodType;
+  public schema: z.ZodType;
 
   constructor(entityId: string, backend: BackendWorld, schema: z.ZodType) {
     super(entityId, backend);
@@ -156,4 +180,21 @@ export function isEntity(x: unknown): x is Component<unknown> {
 
 export function isComponent(x: unknown): x is Component<unknown> {
   return x instanceof Component;
+}
+
+function schemaOf(value: AnyIdWithExternals): z.ZodType | undefined {
+  if (value instanceof Component) return value.schema;
+  if (value instanceof Pair) {
+    if (value.first() instanceof Component) return (value.first() as Component<unknown>).schema;
+    if (value.second() instanceof Component) return (value.second() as Component<unknown>).schema;
+  }
+  return undefined;
+}
+
+function idRef(value: AnyIdWithExternals | AnyIndexWithExternals): string {
+  if (typeof value === "string") return value;
+  if (value instanceof Wildcard) return "*";
+  if (value instanceof Pair) return `${idRef(value.first())}|${idRef(value.second())}`;
+  if (Array.isArray(value)) return `${idRef(value[0])}|${idRef(value[1])}`;
+  return value.entityId;
 }
