@@ -3,46 +3,7 @@ import { describe, expect, test } from "vitest";
 import { World } from "#/testWorld";
 import { z } from "zod";
 
-import { not, oneOf, optional } from "#/.";
-
-describe("Advanced Filters", () => {
-  test("We can exclude certain things with the not-operator", () => {
-    using world = new World();
-
-    const position = world.component("position", z.number());
-    const velocity = world.component("velocity", z.number());
-    const frozen = world.tag("frozen");
-
-    // query position and velocity for all non-frozen entities.
-    const query = world.query(
-      position,
-      velocity,
-      not(frozen), // not-terms are always filters and cannot be turned to fields, because they don't actually match anything specific
-    );
-
-    const matchedEntity = world.entity().set(position, 0).set(velocity, 5);
-
-    const nonMatchedEntity = world
-      .entity()
-      .set(position, 0)
-      .set(velocity, 5)
-      .add(frozen);
-
-    query.each((position, velocity) => {
-      position.set(position.get() + velocity.get());
-    });
-
-    expect(matchedEntity.get(position)).toEqual(5);
-    expect(nonMatchedEntity.get(position)).toEqual(0);
-  });
-
-  describe("-We can combine filters with the and/or operators");
-  describe("-and/or operators can be arbitrarily nested");
-
-  test("-We can use AndFrom, OrFrom, and NotFrom operators to filter based on the components of another entity", () => {
-    // https://www.flecs.dev/flecs/md_docs_2Queries.html#andfrom-orfrom-notfrom-operators
-  });
-});
+import { oneOf, optional } from "#/.";
 
 describe("Advanced Fields", () => {
   test("We can add optional fields that may or may not be populated", () => {

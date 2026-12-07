@@ -1,3 +1,4 @@
+import { BackendWorld } from "#/index";
 import * as Tup from "#/Utility/Tuples";
 
 import {
@@ -15,6 +16,7 @@ export type QueryType<Ts extends AnyTerm[]> = QueryAccessType<
 >;
 
 export function makeQuery<Ts extends AnyTerm[]>(
+  backend: BackendWorld,
   cacheStrategy: CacheStrategy,
   ts: Ts,
 ): QueryType<Ts> {

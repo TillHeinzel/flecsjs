@@ -65,8 +65,7 @@ describe("Queries with wildcards", () => {
     expect(lost).toBe(7);
   });
 
-  test(`Target-queries (*, target) are always treated as filters, because we cannot know 
-        the type beforehand (even if target is a component), and otherwise work the same as everything else`, () => {
+  test(`Target-queries (*, target) are always treated as filters, because we cannot know the type beforehand (even if target is a component), and otherwise work the same as everything else`, () => {
     using world = new World();
 
     const apples = world.entity();
@@ -95,9 +94,7 @@ describe("Queries with wildcards", () => {
     expect(poopies).toBe(1);
   });
 
-  test(`Plain wildcard queries are treated as fields by default, because they barely
-         constrain anything, but there are probably not a lot of actual use-cases for these
-         kinds of query. You can do it though. Things get weird`, () => {
+  test(`Plain wildcard queries are treated as fields by default, because they barely constrain anything, but there are probably not a lot of actual use-cases for these kinds of query. You can do it though. Things get weird`, () => {
     // const world = new World();
     // const collect = world.component(z.array(z.string())).setName("collect");
     // const query = world.query2(

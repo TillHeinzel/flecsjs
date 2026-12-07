@@ -1,24 +1,23 @@
 import { Filter, SourceType } from "../Query";
+import { BasicFilter } from "./BasicFilter";
 
 export class NotTerm<S extends SourceType> implements Filter<S> {
   _notTermBrand: undefined = undefined;
 
-  nested: Filter<S>;
+  nested: BasicFilter<S>;
 
-  constructor(data: Filter<S>) {
+  constructor(data: BasicFilter<S>) {
     this.nested = data;
   }
 
   _getFilter() {
-    const nested = this.nested._getFilter();
-
     return {
       _getSourceType: () => {
-        return nested._getSourceType();
+        throw new Error("not implemented");
       },
 
       _getAccessorType() {
-        return "FilterOnly" as const;
+        throw new Error("not implemented");
       },
     };
   }

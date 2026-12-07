@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { World } from "#/testWorld";
 
-describe.todo("components: create, add, set, remove, check for", () => {
+describe("components: create, add, set, remove, check for", () => {
   test("Create a component", () => {
     using world = new World();
     const c = world.component("comp", z.number());

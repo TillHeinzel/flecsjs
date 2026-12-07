@@ -12,7 +12,9 @@ import {
   variableFromString,
   VariableString,
 } from "../BasicTypes";
-import { Filter, SourceType } from "../Query";
+import { SourceType } from "../Query";
+import { AndTerm } from "./And";
+import { AndFromTerm } from "./AndFrom";
 import { AnyBasicField, BasicField, isBasicField } from "./BasicField";
 import { BasicFilter, isBasicFilter } from "./BasicFilter";
 import { BasicTermHolder } from "./BasicTermHolder";
@@ -30,9 +32,12 @@ import {
 } from "./MapToTerms";
 import { NameSubstringOperator } from "./NameSubstringOperator";
 import { NotEqualsOperator } from "./NotEqualsOperator";
+import { NotFromTerm } from "./NotFrom";
 import { AnyNotTerm, NotTerm } from "./NotTerm";
 import { OneOfInput, OneOfTerm } from "./OneOf";
 import { AnyOptionalTerm, OptionalAccessTypes, OptionalTerm } from "./Optional";
+import { OrTerm } from "./Or";
+import { OrFromTerm } from "./OrFrom";
 
 export function variable(varName: string) {
   return new Variable(varName);
@@ -127,8 +132,8 @@ export function defaultAccess(t: QueryTermInput) {
 }
 
 export function not(t: QueryTermInput): NotTerm<"this">;
-export function not<S extends SourceType>(t: Filter<S>): NotTerm<S>;
-export function not(t: QueryTermInput | Filter<SourceType>): AnyNotTerm {
+export function not<S extends SourceType>(t: BasicFilter<S>): NotTerm<S>;
+export function not(t: QueryTermInput | BasicFilter<SourceType>): AnyNotTerm {
   if (isQueryTermInput(t)) return new NotTerm(filter(t));
   return new NotTerm(t);
 }
@@ -230,4 +235,21 @@ export function nameSubstring(
   rhs: string,
 ) {
   return new NameSubstringOperator(collapseLhs(lhs), rhs);
+}
+
+export function and<Ts extends QueryTermInput[]>(...ts: Ts) {
+  return new AndTerm(ts.map((t) => filter(t)));
+}
+export function or<Ts extends QueryTermInput[]>(...ts: Ts) {
+  return new OrTerm(ts.map((t) => filter(t)));
+}
+
+export function andFrom(typelist: Entity) {
+  return new AndFromTerm(typelist);
+}
+export function orFrom(typelist: Entity) {
+  return new OrFromTerm(typelist);
+}
+export function notFrom(typelist: Entity) {
+  return new NotFromTerm(typelist);
 }

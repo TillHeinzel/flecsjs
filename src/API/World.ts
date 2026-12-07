@@ -84,11 +84,7 @@ export class World<
     name: string,
     schema: Schema,
   ): Component<z.infer<Schema>> {
-    return new Component(
-      this.backend.component(name),
-      this.backend,
-      schema,
-    );
+    return new Component(this.backend.component(name), this.backend, schema);
   }
 
   entity(path?: string): Entity {
@@ -159,7 +155,35 @@ export class World<
   }
 
   query<Ts extends QueryTermAble[]>(...terms: Ts): QueryType<MapToTerms<Ts>> {
-    return makeQuery("noCache", mapToTerms(terms));
+    return makeQuery(this.backend, "queryCacheDefault", mapToTerms(terms));
+  }
+
+  uncachedQuery<Ts extends QueryTermAble[]>(
+    ...terms: Ts
+  ): QueryType<MapToTerms<Ts>> {
+    return makeQuery(this.backend, "queryCacheNone", mapToTerms(terms));
+  }
+
+  cachedQuery<Ts extends QueryTermAble[]>(
+    ...terms: Ts
+  ): QueryType<MapToTerms<Ts>> {
+    return makeQuery(this.backend, "queryCacheAuto", mapToTerms(terms));
+  }
+
+  forceCachedQuery<Ts extends QueryTermAble[]>(
+    ...terms: Ts
+  ): QueryType<MapToTerms<Ts>> {
+    return makeQuery(this.backend, "queryCacheAll", mapToTerms(terms));
+  }
+
+  getStage(stageId: number): Stage {
+    throw new Error("not implemented");
+  }
+}
+
+class Stage {
+  merge() {
+    throw new Error("not implemented");
   }
 }
 
