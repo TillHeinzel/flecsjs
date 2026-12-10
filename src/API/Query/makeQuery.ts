@@ -1,5 +1,6 @@
 import { BackendWorld } from "#/index";
 import * as Tup from "#/Utility/Tuples";
+import { Entity } from "../BasicTypes";
 
 import {
   AccessType,
@@ -8,7 +9,6 @@ import {
   ReadWrite,
   WriteOnly,
 } from "./MatchAccessors";
-import { CacheStrategy, Query, QueryWithEntityAccess } from "./QueryClass";
 
 export type QueryType<Ts extends AnyTerm[]> = QueryAccessType<
   Ts,
@@ -20,16 +20,17 @@ export function makeQuery<Ts extends AnyTerm[]>(
   cacheStrategy: CacheStrategy,
   ts: Ts,
 ): QueryType<Ts> {
-  const QueryConstructor = ts
-    .map((t) => (isField(t) ? t._getField() : t._getFilter()))
-    .some((t) => t._getSourceType() === "this")
-    ? QueryWithEntityAccess
-    : Query;
+  throw new Error("not implemented");
+  // const QueryConstructor = ts
+  //   .map((t) => (isField(t) ? t._getField() : t._getFilter()))
+  //   .some((t) => t._getSourceType() === "this")
+  //   ? QueryWithEntityAccess
+  //   : Query;
 
-  return new QueryConstructor(ts, cacheStrategy) as QueryAccessType<
-    Ts,
-    FieldAccessors<Ts>
-  >;
+  // return new QueryConstructor(ts, cacheStrategy) as QueryAccessType<
+  //   Ts,
+  //   FieldAccessors<Ts>
+  // >;
 }
 
 type QueryAccessType<Ts extends AnyTerm[], params extends unknown[]> =
@@ -135,3 +136,44 @@ export type TermAccessor<T extends AnyTerm> =
           : T extends Field<infer Type, "NoAccess", SourceType>
             ? NoAccess<Type>
             : never;
+
+export type CacheStrategy =
+  | "queryCacheDefault"
+  | "queryCacheNone"
+  | "queryCacheAuto"
+  | "queryCacheAll";
+
+export type QueryBase<Ts extends unknown[], Extension> = {
+  each(callback: (...ts: Ts) => void): void;
+
+  run(callback: (tables: QueryIterator<Ts>) => void): void;
+
+  setVariable(varName: string, value: Entity): QueryBase<Ts, Extension>;
+} & Extension;
+
+export type WithEntityAccess<Ts extends unknown[]> = {
+  eachWithEntity(callback: (e: Entity, ...ts: Ts) => void): void;
+};
+
+export type Query<Ts extends unknown[]> = QueryBase<Ts, {}>;
+
+export type QueryWithEntityAccess<Ts extends unknown[]> = QueryBase<
+  Ts,
+  WithEntityAccess<Ts>
+>;
+
+export type QueryIterator<Ts extends unknown[]> = IteratorObject<
+  TableIterator<Ts>
+>;
+
+export type TableIterator<Ts extends unknown[]> = IteratorObject<
+  QueryMatch<Ts>
+>;
+
+export type QueryMatch<Ts extends unknown[]> = {
+  entity(): Entity;
+
+  fields: Ts;
+
+  getVariable(varName: string): Entity | undefined;
+};

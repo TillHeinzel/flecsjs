@@ -4,11 +4,7 @@ import { BasicFilter } from "./BasicFilter";
 export class NotTerm<S extends SourceType> implements Filter<S> {
   _notTermBrand: undefined = undefined;
 
-  nested: BasicFilter<S>;
-
-  constructor(data: BasicFilter<S>) {
-    this.nested = data;
-  }
+  constructor(private nested: BasicFilter<S>) {}
 
   _getFilter() {
     return {

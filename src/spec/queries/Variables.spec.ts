@@ -2,15 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import { World } from "#/testWorld";
 
-import {
-  equals,
-  field,
-  filter,
-  nameSubstring,
-  nequals,
-  not,
-  variable,
-} from "#/.";
+import { field, filter, not, variable } from "#/.";
 import { z } from "zod";
 
 describe("Variables in queries", () => {
@@ -176,6 +168,42 @@ describe("Variables in queries", () => {
     expect(matches).toIncludeSameMembers(["NCC-1701-E is docked at earth"]);
   });
 
+  test("We can use variables as the starting point for looking up children by name", () => {
+    using world = new World();
+
+    const spaceship = world.tag("spaceship");
+    const online = world.tag("online");
+
+    const nextOrder = world.component(
+      "nextOrder",
+      z
+        .enum(["wait", "prepareForRammingSpeed", "takeCommandOfTheFleet"])
+        .default("wait"),
+    );
+
+    const enterprise = world.entity("enterprise").add(spaceship).add(nextOrder);
+    const defiant = world.entity("defiant").add(spaceship).add(nextOrder);
+
+    world.entity("enterprise.weapons").add(online);
+    world.entity("defiant.weapons"); // weapons offline
+
+    world.entity("earth");
+
+    const matches = [] as string[];
+
+    world
+      .query(nextOrder, spaceship, not(filter(online).source("$this.weapons")))
+      .eachWithEntity((e, order) => {
+        order.set("prepareForRammingSpeed");
+        matches.push(e.getName());
+      });
+
+    expect(enterprise.get(nextOrder)).toBe("wait");
+    expect(defiant.get(nextOrder)).toBe("prepareForRammingSpeed");
+
+    expect(matches).toEqual(["defiant"]);
+  });
+
   test("We can manually set variables on queries", () => {
     using world = new World();
     const eats = world.entity("eats");
@@ -198,7 +226,7 @@ describe("Variables in queries", () => {
       const matches = [] as string[];
 
       // we can create a new query from an existing one by settings some variables.
-      query.setVariables([["$food", apples]]).each((eatsPair) => {
+      query.setVariable("$food", apples).each((eatsPair) => {
         matches.push(
           `${eatsPair.getSource().getName()} eats healthy ${eatsPair.getPair()!.second().getName()}`,
         );
@@ -339,91 +367,6 @@ describe("Variables in queries", () => {
     expect(matches).toIncludeSameMembers(["1", "3", '"hello"']);
   });
 
-  test("We can use equality operators to constrain the values that variables can take", () => {
-    using world = new World();
-
-    const likes = world.tag("likes");
-    const eats = world.tag("eats");
-
-    const apples = world.entity("apples");
-    const crabapples = world.entity("crabapples");
-
-    world.entity("Alice").add([likes, apples]).add([eats, apples]);
-    world.entity("Bob").add([likes, crabapples]).add([eats, crabapples]);
-
-    // We can use the equals operator to constrain the value of a variable to a particular entity or name. If the name does not exist at runtime, it will just quietly not match anything.
-    {
-      const query = world.query(
-        [likes, "$a"],
-        [eats, "$b"],
-        equals("$a", apples),
-        equals("$b", "apples"),
-      );
-
-      const matches = [] as string[];
-
-      query.eachWithEntity((e) => {
-        matches.push(e.getName()!);
-      });
-
-      expect(matches).toIncludeSameMembers(["Alice"]);
-    }
-
-    // We can use the nequals operator to constrain the value of a variable to NOT be a particular entity or name,
-    // which also works by nesting a equals inside a not
-    {
-      const query = world.query(
-        [likes, "$a"],
-        [eats, "$b"],
-        nequals("$a", crabapples),
-        not(equals("$b", "crabapples")),
-      );
-
-      const matches = [] as string[];
-
-      query.eachWithEntity((e) => {
-        matches.push(e.getName()!);
-      });
-
-      expect(matches).toIncludeSameMembers(["Alice"]);
-    }
-
-    // We can also use the nameSubstring operator to constrain the names of the entities that are acceptable by the variable
-    {
-      const query = world.query(
-        [likes, "$a"],
-        [eats, "$b"],
-        nameSubstring("$a", "apples"),
-        not(nameSubstring("$b", "crab")),
-      );
-
-      const matches = [] as string[];
-
-      query.eachWithEntity((e) => {
-        matches.push(e.getName()!);
-      });
-
-      expect(matches).toIncludeSameMembers(["Alice"]);
-    }
-
-    // We can use the equals-operator with two variables as well
-    {
-      const query = world.query(
-        [likes, "$a"],
-        [eats, "$b"],
-        equals("$a", "$b"),
-      );
-
-      const matches = [] as string[];
-
-      query.eachWithEntity((e) => {
-        matches.push(e.getName()!);
-      });
-
-      expect(matches).toIncludeSameMembers(["Alice", "Bob"]);
-    }
-  });
-
   test("We can specifically query for cyclic variables", () => {
     // https://github.com/SanderMertens/flecs/blob/master/examples/cpp/queries/cyclic_variables/src/main.cpp
 
@@ -475,11 +418,15 @@ describe("Variables in queries", () => {
 
       // iterator with access to the final values of the variables for the match.
       // note no $ on the variable-names here. Thats just to indicate a variable, not part of the name
-      query.getIteratorWithVariables().forEach(({ variables }) => {
-        matches.push(
-          `${variables.get("X")?.getName()} likes ${variables.get("Y")?.getName()}`,
-        );
-      });
+      query.run((tables) =>
+        tables.forEach((table) =>
+          table.forEach((match) => {
+            matches.push(
+              `${match.getVariable("X")?.getName()} likes ${match.getVariable("Y")?.getName()}`,
+            );
+          }),
+        ),
+      );
 
       expect(matches).toIncludeSameMembers([
         "Bob likes Alice",

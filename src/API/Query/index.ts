@@ -3,7 +3,9 @@ export {
   type DatatypePlaceholder,
   type Field,
   type Filter,
+  type Query,
   type QueryType,
+  type QueryWithEntityAccess,
   type SourceType,
   type VariableWriteStyle as VariableUseStyle,
 } from "./makeQuery";
@@ -15,5 +17,3 @@ export {
   WriteOnly,
   type AccessType,
 } from "./MatchAccessors";
-
-export { Query, QueryWithEntityAccess } from "./QueryClass";

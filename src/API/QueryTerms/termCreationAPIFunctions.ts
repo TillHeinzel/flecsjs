@@ -12,7 +12,7 @@ import {
   variableFromString,
   VariableString,
 } from "../BasicTypes";
-import { SourceType } from "../Query";
+import { Filter, SourceType } from "../Query";
 import { AndTerm } from "./And";
 import { AndFromTerm } from "./AndFrom";
 import { AnyBasicField, BasicField, isBasicField } from "./BasicField";
@@ -33,6 +33,7 @@ import {
 import { NameSubstringOperator } from "./NameSubstringOperator";
 import { NotEqualsOperator } from "./NotEqualsOperator";
 import { NotFromTerm } from "./NotFrom";
+import { NotScopeTerm } from "./NotScope";
 import { AnyNotTerm, NotTerm } from "./NotTerm";
 import { OneOfInput, OneOfTerm } from "./OneOf";
 import { AnyOptionalTerm, OptionalAccessTypes, OptionalTerm } from "./Optional";
@@ -252,4 +253,12 @@ export function orFrom(typelist: Entity) {
 }
 export function notFrom(typelist: Entity) {
   return new NotFromTerm(typelist);
+}
+
+export function notScope<Ts extends (Filter<SourceType> | QueryTermInput)[]>(
+  ...ts: Ts
+) {
+  return new NotScopeTerm(
+    ts.map((input) => (isQueryTermInput(input) ? makeFilter(input) : input)),
+  );
 }

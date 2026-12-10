@@ -17,9 +17,7 @@ describe("Queries with fixed sources", () => {
 
     const isEnabled = world.tag();
     const player = world.entity();
-    // query to get position and velocity from the entity, and deltaTime and paused
-    // from the game-entity. If game would not have either of those, the query would
-    // not match any entities
+    // query to get position and velocity from the entity, and deltaTime and paused from the game-entity. If game would not have either of those, the query would not match any entities
     const query = world.query(
       position,
       velocity,
@@ -35,9 +33,7 @@ describe("Queries with fixed sources", () => {
     let dtSourceName = "";
 
     query.each((p, v, dt, paused) => {
-      // fields with external sources have ReadOnly access pr default,
-      // so only get, not set. This can be overwritten by explicitlt
-      // setting access modifier
+      // fields with external sources have ReadOnly access pr default,so only get, not set. This can be overridden by explicitlty setting access modifier
       if (!paused.get()) {
         p.set(p.get() + dt.get() * v.get());
       }

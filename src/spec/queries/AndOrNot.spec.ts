@@ -6,7 +6,7 @@ import { z } from "zod";
 import { and, not, or } from "#/.";
 
 describe("And Or and Not operators", () => {
-  describe("And-operator");
+  test("And-operator");
   {
     using world = new World();
 
@@ -39,7 +39,7 @@ describe("And Or and Not operators", () => {
     expect(nonMatchedEntity.get(matched)).toBe(false);
   }
 
-  describe("Or-operator");
+  test("Or-operator");
   {
     using world = new World();
 
