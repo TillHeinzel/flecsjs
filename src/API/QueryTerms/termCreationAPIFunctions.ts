@@ -17,7 +17,6 @@ import { AndTerm } from "./And";
 import { AndFromTerm } from "./AndFrom";
 import { AnyBasicField, BasicField, isBasicField } from "./BasicField";
 import { BasicFilter, isBasicFilter } from "./BasicFilter";
-import { BasicTermHolder } from "./BasicTermHolder";
 import { DependentTerm } from "./DependentTerm";
 import { EqualsOperator } from "./EqualsOperator";
 import {
@@ -163,14 +162,12 @@ export function optional(
 }
 
 export function dependent(t: QueryTermInput) {
-  return new DependentTerm(
-    new BasicTermHolder(
-      mapStringInputs(t),
-      "ReadWrite",
-      mapSourceStringInput("$this"),
-      "this",
-    ),
-  );
+  return new DependentTerm({
+    term: mapStringInputs(t),
+    accessor: "ReadWrite",
+    termSource: mapSourceStringInput("$this"),
+    sourceType: "this",
+  });
 }
 
 export function oneOf<

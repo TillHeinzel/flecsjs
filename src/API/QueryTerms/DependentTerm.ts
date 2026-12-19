@@ -8,9 +8,9 @@ export class DependentTerm<T> implements Field<T, "ReadWrite", "this"> {
 
   datatypePlaceholder: DatatypePlaceholder<T> = {};
 
-  data: BasicTermHolder<T, "ReadWrite", "this">;
+  data: BasicTermHolder<"ReadWrite", "this">;
 
-  constructor(t: BasicTermHolder<T, "ReadWrite", "this">) {
+  constructor(t: BasicTermHolder<"ReadWrite", "this">) {
     this.data = t;
   }
 

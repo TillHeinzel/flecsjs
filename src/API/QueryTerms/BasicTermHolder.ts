@@ -5,49 +5,30 @@ import {
   isVariable,
   mapSourceStringInput,
 } from "../BasicTypes";
-import { DatatypePlaceholder, SourceType } from "../Query/makeQuery";
+import { SourceType } from "../Query";
 
-export class BasicTermHolder<T, A, S extends SourceType> {
-  _basicTermHolderBrand: undefined = undefined;
+type TypedSource<S extends SourceType> = {
+  termSource: TermSource;
+  sourceType: S;
+};
+
+export type BasicTermHolder<A, S extends SourceType> = {
   term: QueryTermBase;
   accessor: A;
-  _source: TermSource;
-  sourceType: S;
-  datatypePlaceholder: DatatypePlaceholder<T> = {};
+} & TypedSource<S>;
 
-  constructor(
-    t: QueryTermBase,
-    accessor: A,
-    source: TermSource,
-    sourceType: S,
-  ) {
-    this.term = t;
-    this.accessor = accessor;
-    this._source = source;
-    this.sourceType = sourceType;
-  }
+export function getTypedSource(source: "$this"): TypedSource<"this">;
+export function getTypedSource(source: TermSourceIn): TypedSource<"other">;
+export function getTypedSource(s: TermSourceIn) {
+  const source = mapSourceStringInput(s);
 
-  access<A>(access: A): BasicTermHolder<T, A, S> {
-    return new BasicTermHolder(
-      this.term,
-      access,
-      this._source,
-      this.sourceType,
-    );
-  }
-
-  source(s: "$this"): BasicTermHolder<T, A, "this">;
-  source(s: TermSourceIn): BasicTermHolder<T, A, "other">;
-  source(s: TermSourceIn) {
-    const source = mapSourceStringInput(s);
-
-    return new BasicTermHolder(
-      this.term,
-      this.accessor,
-      mapSourceStringInput(s),
+  return {
+    termSource: source,
+    sourceType:
       isVariable(source) && source.varName === "this"
-        ? ("this" as S)
-        : ("other" as S),
-    ) as BasicTermHolder<T, A, "this"> | BasicTermHolder<T, A, "other">;
-  }
+        ? ("this" as const)
+        : ("other" as const),
+  };
 }
+
+export type TraversalFlag = "self" | "up" | "cascade" | "desc";

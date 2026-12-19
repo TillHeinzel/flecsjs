@@ -55,13 +55,13 @@ export function makeFilter(t: QueryTermInput): DefaultFilter {
 
 export function makeFilterData(
   t: QueryTermInput,
-): BasicTermHolder<unknown, "FilterOnly", "this"> {
-  return new BasicTermHolder(
-    mapStringInputs(t),
-    "FilterOnly",
-    mapSourceStringInput("$this"),
-    "this",
-  );
+): BasicTermHolder<"FilterOnly", "this"> {
+  return {
+    term: mapStringInputs(t),
+    accessor: "FilterOnly",
+    termSource: mapSourceStringInput("$this"),
+    sourceType: "this",
+  };
 }
 
 export type DefaultField<T> = BasicField<T, "DefaultAccess", "this">;
@@ -71,13 +71,13 @@ export function makeField(t: QueryTermInput): DefaultField<unknown> {
 
 export function makeFieldData(
   t: QueryTermInput,
-): BasicTermHolder<unknown, "DefaultAccess", "this"> {
-  return new BasicTermHolder(
-    mapStringInputs(t),
-    "DefaultAccess",
-    mapSourceStringInput("$this"),
-    "this",
-  );
+): BasicTermHolder<"DefaultAccess", "this"> {
+  return {
+    term: mapStringInputs(t),
+    accessor: "DefaultAccess",
+    termSource: mapSourceStringInput("$this"),
+    sourceType: "this",
+  };
 }
 
 export type FieldDefaultInput<T> =

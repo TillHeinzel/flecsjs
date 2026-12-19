@@ -1,6 +1,6 @@
 import { TermSourceIn } from "../BasicTypes";
 import { AccessType, DatatypePlaceholder, Field, SourceType } from "../Query";
-import { BasicTermHolder } from "./BasicTermHolder";
+import { BasicTermHolder, getTypedSource } from "./BasicTermHolder";
 
 export type BasicFieldAccessType = AccessType | "DefaultAccess";
 
@@ -17,16 +17,16 @@ export class BasicField<
 > implements Field<T, DefaultAccessTypeApplied<A, S>, S> {
   _basicFieldBrand49: undefined = undefined;
 
+  data: BasicTermHolder<A, S>;
+
   datatypePlaceholder: DatatypePlaceholder<T> = {};
 
-  data: BasicTermHolder<T, A, S>;
-
-  constructor(data: BasicTermHolder<T, A, S>) {
+  constructor(data: BasicTermHolder<A, S>) {
     this.data = data;
   }
 
-  access<A extends BasicFieldAccessType>(access: A): BasicField<T, A, S> {
-    return new BasicField(this.data.access(access));
+  access<A extends BasicFieldAccessType>(accessor: A): BasicField<T, A, S> {
+    return new BasicField({ ...this.data, accessor });
   }
 
   readWrite() {
@@ -51,10 +51,15 @@ export class BasicField<
   source(s: "$this"): BasicField<T, A, "this">;
   source(s: TermSourceIn): BasicField<T, A, "other">;
   source(s: TermSourceIn) {
-    return new BasicField(this.data.source(s)) as
+    return new BasicField({ ...this.data, ...getTypedSource(s) }) as
       | BasicField<T, A, "this">
       | BasicField<T, A, "other">;
   }
+
+  // self(): BasicField<T, A, S>
+  // {
+  //      return new BasicField(this.data.addTraversalFlag("self"));
+  // }
 
   _getField() {
     return {

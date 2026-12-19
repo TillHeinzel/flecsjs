@@ -1,20 +1,20 @@
 import { TermSourceIn } from "../BasicTypes";
 import { Filter, SourceType } from "../Query/makeQuery";
-import { BasicTermHolder } from "./BasicTermHolder";
+import { BasicTermHolder, getTypedSource } from "./BasicTermHolder";
 
 export class BasicFilter<S extends SourceType> implements Filter<S> {
   _basicFilterBrand12: undefined = undefined;
 
-  data: BasicTermHolder<unknown, "FilterOnly", S>;
+  data: BasicTermHolder<"FilterOnly", S>;
 
-  constructor(data: BasicTermHolder<unknown, "FilterOnly", S>) {
+  constructor(data: BasicTermHolder<"FilterOnly", S>) {
     this.data = data;
   }
 
   source(s: "$this"): BasicFilter<"this">;
   source(s: TermSourceIn): BasicFilter<"other">;
   source(s: TermSourceIn) {
-    return new BasicFilter(this.data.source(s)) as
+    return new BasicFilter({ ...this.data, ...getTypedSource(s) }) as
       | BasicFilter<"this">
       | BasicFilter<"other">;
   }

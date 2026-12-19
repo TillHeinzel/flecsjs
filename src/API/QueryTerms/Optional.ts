@@ -1,7 +1,7 @@
 import { TermSourceIn } from "../BasicTypes";
 import { DatatypePlaceholder, Field, SourceType } from "../Query";
 import { AccessType } from "../Query/MatchAccessors";
-import { BasicTermHolder } from "./BasicTermHolder";
+import { BasicTermHolder, getTypedSource } from "./BasicTermHolder";
 
 export type OptionalAccessTypes =
   | Exclude<AccessType, "FilterOnly">
@@ -20,15 +20,15 @@ export class OptionalTerm<
 > implements Field<T, DefaultAccessTypeApplied<A>, S> {
   _optionalBrand: undefined = undefined;
 
-  data: BasicTermHolder<T, A, S>;
+  data: BasicTermHolder<A, S>;
   datatypePlaceholder: DatatypePlaceholder<T> = {};
 
-  constructor(data: BasicTermHolder<T, A, S>) {
+  constructor(data: BasicTermHolder<A, S>) {
     this.data = data;
   }
 
-  access<A extends OptionalAccessTypes>(access: A): OptionalTerm<T, A, S> {
-    return new OptionalTerm(this.data.access(access));
+  access<A extends OptionalAccessTypes>(accessor: A): OptionalTerm<T, A, S> {
+    return new OptionalTerm({ ...this.data, accessor });
   }
 
   readWrite() {
@@ -50,7 +50,7 @@ export class OptionalTerm<
   source(s: "$this"): OptionalTerm<T, A, "this">;
   source(s: TermSourceIn): OptionalTerm<T, A, "other">;
   source(s: TermSourceIn) {
-    return new OptionalTerm(this.data.source(s)) as
+    return new OptionalTerm({ ...this.data, ...getTypedSource(s) }) as
       | OptionalTerm<T, A, "this">
       | OptionalTerm<T, A, "other">;
   }
