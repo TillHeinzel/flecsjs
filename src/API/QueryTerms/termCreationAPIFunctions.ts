@@ -5,7 +5,6 @@ import {
   isQueryTermInput,
   isVariable,
   isVariableString,
-  mapSourceStringInput,
   mapStringInputs,
   QueryTermInput,
   Variable,
@@ -17,6 +16,7 @@ import { AndTerm } from "./And";
 import { AndFromTerm } from "./AndFrom";
 import { AnyBasicField, BasicField, isBasicField } from "./BasicField";
 import { BasicFilter, isBasicFilter } from "./BasicFilter";
+import { defaultTermHolder } from "./BasicTermHolder";
 import { DependentTerm } from "./DependentTerm";
 import { EqualsOperator } from "./EqualsOperator";
 import {
@@ -26,7 +26,6 @@ import {
   FieldDefaultInput,
   FilterDefaultInput,
   makeField,
-  makeFieldData,
   makeFilter,
 } from "./MapToTerms";
 import { NameSubstringOperator } from "./NameSubstringOperator";
@@ -158,16 +157,13 @@ export function optional(
   if (isBasicField(t)) return new OptionalTerm(t.data);
   if (isBasicFilter(t)) throw new Error("optional terms cannot be filters");
 
-  return new OptionalTerm(makeFieldData(t));
+  return new OptionalTerm(
+    defaultTermHolder(mapStringInputs(t), "DefaultAccess"),
+  );
 }
 
 export function dependent(t: QueryTermInput) {
-  return new DependentTerm({
-    term: mapStringInputs(t),
-    accessor: "ReadWrite",
-    termSource: mapSourceStringInput("$this"),
-    sourceType: "this",
-  });
+  return new DependentTerm(defaultTermHolder(mapStringInputs(t), "ReadWrite"));
 }
 
 export function oneOf<

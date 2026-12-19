@@ -2,6 +2,7 @@ import {
   QueryTermBase,
   TermSource,
   TermSourceIn,
+  Variable,
   isVariable,
   mapSourceStringInput,
 } from "../BasicTypes";
@@ -10,12 +11,26 @@ import { SourceType } from "../Query";
 type TypedSource<S extends SourceType> = {
   termSource: TermSource;
   sourceType: S;
+  traversalFlags: TraversalFlag[];
 };
 
 export type BasicTermHolder<A, S extends SourceType> = {
   term: QueryTermBase;
   accessor: A;
 } & TypedSource<S>;
+
+export function defaultTermHolder<A>(
+  term: QueryTermBase,
+  accessor: A,
+): BasicTermHolder<A, "this"> {
+  return {
+    term,
+    accessor,
+    termSource: new Variable("this"),
+    sourceType: "this",
+    traversalFlags: [],
+  };
+}
 
 export function getTypedSource(source: "$this"): TypedSource<"this">;
 export function getTypedSource(source: TermSourceIn): TypedSource<"other">;

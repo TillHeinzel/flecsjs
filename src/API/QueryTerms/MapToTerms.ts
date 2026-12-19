@@ -9,7 +9,6 @@ import {
   isImplicitPair,
   isPairObject,
   isWildcard,
-  mapSourceStringInput,
   mapStringInputs,
   Pair,
   QueryTermInput,
@@ -20,7 +19,7 @@ import {
 import { AnyField, AnyFilter, isField, isFilter } from "../Query/makeQuery";
 import { BasicField } from "./BasicField";
 import { BasicFilter } from "./BasicFilter";
-import { BasicTermHolder } from "./BasicTermHolder";
+import { defaultTermHolder } from "./BasicTermHolder";
 
 export type QueryTermAble = QueryTermInput | AnyField | AnyFilter;
 
@@ -50,34 +49,13 @@ type DefaultTermType<T extends QueryTermInput> =
 
 export type DefaultFilter = BasicFilter<"this">;
 export function makeFilter(t: QueryTermInput): DefaultFilter {
-  return new BasicFilter(makeFilterData(t));
-}
-
-export function makeFilterData(
-  t: QueryTermInput,
-): BasicTermHolder<"FilterOnly", "this"> {
-  return {
-    term: mapStringInputs(t),
-    accessor: "FilterOnly",
-    termSource: mapSourceStringInput("$this"),
-    sourceType: "this",
-  };
+  return new BasicFilter(defaultTermHolder(mapStringInputs(t), "FilterOnly"));
 }
 
 export type DefaultField<T> = BasicField<T, "DefaultAccess", "this">;
-export function makeField(t: QueryTermInput): DefaultField<unknown> {
-  return new BasicField(makeFieldData(t));
-}
 
-export function makeFieldData(
-  t: QueryTermInput,
-): BasicTermHolder<"DefaultAccess", "this"> {
-  return {
-    term: mapStringInputs(t),
-    accessor: "DefaultAccess",
-    termSource: mapSourceStringInput("$this"),
-    sourceType: "this",
-  };
+export function makeField(t: QueryTermInput): DefaultField<unknown> {
+  return new BasicField(defaultTermHolder(mapStringInputs(t), "DefaultAccess"));
 }
 
 export type FieldDefaultInput<T> =
