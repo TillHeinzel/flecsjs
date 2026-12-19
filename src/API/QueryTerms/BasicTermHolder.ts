@@ -11,12 +11,12 @@ import { SourceType } from "../Query";
 type TypedSource<S extends SourceType> = {
   termSource: TermSource;
   sourceType: S;
-  traversalFlags: TraversalFlag[];
 };
 
 export type BasicTermHolder<A, S extends SourceType> = {
   term: QueryTermBase;
   accessor: A;
+  traversalFlags: TraversalFlag[];
 } & TypedSource<S>;
 
 export function defaultTermHolder<A>(

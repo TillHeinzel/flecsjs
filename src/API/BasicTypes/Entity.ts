@@ -1,5 +1,6 @@
 import { BackendWorld } from "#/Backend/NativeWorldWrapper";
 import { z } from "zod";
+import { Pair } from "./Pair";
 import {
   AnyComponent,
   AnyIdWithExternals,
@@ -7,7 +8,6 @@ import {
   AnyTypedIdWithExternals,
   Id,
 } from "./types";
-import { Pair } from "./Pair";
 import { Wildcard } from "./Wildcard";
 
 class EntityBase {
@@ -23,9 +23,10 @@ class EntityBase {
   set<T>(id: AnyTypedIdWithExternals<T>, newVal: T): this;
   // set(id: AnyUntypedIdWithExternals, newVal: unknown): this;
   set(id: AnyIdWithExternals, newVal: unknown): this {
-    const value = newVal instanceof Entity
-      ? JSON.stringify({ __entity: newVal.entityId })
-      : JSON.stringify(newVal);
+    const value =
+      newVal instanceof Entity
+        ? JSON.stringify({ __entity: newVal.entityId })
+        : JSON.stringify(newVal);
     this.backend.set(this.entityId, idRef(id), value);
     return this;
   }
@@ -36,7 +37,7 @@ class EntityBase {
     if (!this.backend.has(this.entityId, idRef(id))) return undefined;
     const value = JSON.parse(this.backend.get(this.entityId, idRef(id)));
     const schema = schemaOf(id);
-    return schema ? schema.parse(value) as T : value as T;
+    return schema ? (schema.parse(value) as T) : (value as T);
   }
 
   add(t: AnyIdWithExternals): this {
@@ -99,7 +100,10 @@ class EntityBase {
   }
 
   childOf(parent: Entity | AnyComponent): this {
-    return this.add([new Entity("flecs.core.ChildOf", this.backend), parent] as AnyIdWithExternals);
+    return this.add([
+      new Entity("flecs.core.ChildOf", this.backend),
+      parent,
+    ] as AnyIdWithExternals);
   }
 
   getParent(): Entity {
@@ -130,9 +134,9 @@ class EntityBase {
   }
 
   getTargets(relationship: AnyIdWithExternals): Entity[] {
-    return JSON.parse(this.backend.targets(this.entityId, idRef(relationship))).map(
-      (id: string) => new Entity(id, this.backend),
-    );
+    return JSON.parse(
+      this.backend.targets(this.entityId, idRef(relationship)),
+    ).map((id: string) => new Entity(id, this.backend));
   }
 
   each(f: (id: Id) => void): void {
@@ -147,6 +151,10 @@ class EntityBase {
 
   hasData(): boolean {
     return false;
+  }
+
+  isA(prototype: Entity | AnyComponent): this {
+    throw new Error("not implemented");
   }
 
   asComponent<Schema extends z.ZodType>(
@@ -185,8 +193,10 @@ export function isComponent(x: unknown): x is Component<unknown> {
 function schemaOf(value: AnyIdWithExternals): z.ZodType | undefined {
   if (value instanceof Component) return value.schema;
   if (value instanceof Pair) {
-    if (value.first() instanceof Component) return (value.first() as Component<unknown>).schema;
-    if (value.second() instanceof Component) return (value.second() as Component<unknown>).schema;
+    if (value.first() instanceof Component)
+      return (value.first() as Component<unknown>).schema;
+    if (value.second() instanceof Component)
+      return (value.second() as Component<unknown>).schema;
   }
   return undefined;
 }
@@ -194,7 +204,8 @@ function schemaOf(value: AnyIdWithExternals): z.ZodType | undefined {
 function idRef(value: AnyIdWithExternals | AnyIndexWithExternals): string {
   if (typeof value === "string") return value;
   if (value instanceof Wildcard) return "*";
-  if (value instanceof Pair) return `${idRef(value.first())}|${idRef(value.second())}`;
+  if (value instanceof Pair)
+    return `${idRef(value.first())}|${idRef(value.second())}`;
   if (Array.isArray(value)) return `${idRef(value[0])}|${idRef(value[1])}`;
   return value.entityId;
 }

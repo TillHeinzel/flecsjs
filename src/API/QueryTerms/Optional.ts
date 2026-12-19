@@ -1,4 +1,4 @@
-import { TermSourceIn } from "../BasicTypes";
+import { AnyComponent, Entity, TermSourceIn } from "../BasicTypes";
 import { DatatypePlaceholder, Field, SourceType } from "../Query";
 import { AccessType } from "../Query/MatchAccessors";
 import { BasicTermHolder, getTypedSource } from "./BasicTermHolder";
@@ -53,6 +53,30 @@ export class OptionalTerm<
     return new OptionalTerm({ ...this.data, ...getTypedSource(s) }) as
       | OptionalTerm<T, A, "this">
       | OptionalTerm<T, A, "other">;
+  }
+
+  self(): OptionalTerm<T, A, "traversal"> {
+    throw new Error("not implemented");
+  }
+
+  up(relationship?: Entity | AnyComponent): OptionalTerm<T, A, "traversal"> {
+    throw new Error("not implemented");
+  }
+
+  cascade(): OptionalTerm<T, A, "traversal"> {
+    throw new Error("not implemented");
+  }
+
+  parentsBeforeChildren(): OptionalTerm<T, A, "traversal"> {
+    return this.cascade();
+  }
+
+  desc(): OptionalTerm<T, A, "traversal"> {
+    throw new Error("not implemented");
+  }
+
+  childrenBeforeParents(): OptionalTerm<T, A, "traversal"> {
+    return this.cascade().desc();
   }
 
   _getField() {

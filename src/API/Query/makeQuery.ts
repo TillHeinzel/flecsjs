@@ -34,19 +34,21 @@ export function makeQuery<Ts extends AnyTerm[]>(
 }
 
 type QueryAccessType<Ts extends AnyTerm[], params extends unknown[]> =
-  IsAnySourceThis<Ts> extends true
+  IsAnySourceThisOrTraversal<Ts> extends true
     ? QueryWithEntityAccess<params>
     : Query<params>;
 
-type IsAnySourceThis<Ts extends AnyTerm[]> = Ts extends [
+type IsAnySourceThisOrTraversal<Ts extends AnyTerm[]> = Ts extends [
   infer Head extends AnyTerm,
   ...infer Tail extends AnyTerm[],
 ]
-  ? GetSourceType<Head> extends "this"
+  ? GetSourceType<Head> extends "this" | "traversal"
     ? "this" extends GetSourceType<Head>
       ? true
-      : IsAnySourceThis<Tail>
-    : IsAnySourceThis<Tail>
+      : "traversal" extends GetSourceType<Head>
+        ? true
+        : IsAnySourceThisOrTraversal<Tail>
+    : IsAnySourceThisOrTraversal<Tail>
   : false;
 
 type GetSourceType<T extends AnyTerm> =
@@ -56,18 +58,20 @@ type GetSourceType<T extends AnyTerm> =
       ? "this"
       : T extends Field<unknown, AccessType, "mixed">
         ? "mixed"
-        : T extends Filter<"mixed">
-          ? "mixed"
-          : T extends Filter<"other">
-            ? "other"
-            : T extends Filter<"this">
-              ? "this"
-              : never;
+        : T extends Field<unknown, AccessType, "traversal">
+          ? "traversal"
+          : T extends Filter<"mixed">
+            ? "mixed"
+            : T extends Filter<"other">
+              ? "other"
+              : T extends Filter<"this">
+                ? "this"
+                : never;
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars, @typescript-eslint/no-empty-object-type
 export type DatatypePlaceholder<T> = {};
 
-export type SourceType = "this" | "other" | "mixed";
+export type SourceType = "this" | "other" | "mixed" | "traversal";
 
 export type VariableWriteStyle =
   | "DefinitelyWrites"

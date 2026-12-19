@@ -1,4 +1,4 @@
-import { TermSourceIn } from "../BasicTypes";
+import { AnyComponent, Entity, TermSourceIn } from "../BasicTypes";
 import { AccessType, DatatypePlaceholder, Field, SourceType } from "../Query";
 import { BasicTermHolder, getTypedSource } from "./BasicTermHolder";
 
@@ -56,10 +56,29 @@ export class BasicField<
       | BasicField<T, A, "other">;
   }
 
-  // self(): BasicField<T, A, S>
-  // {
-  //      return new BasicField(this.data.addTraversalFlag("self"));
-  // }
+  self(): BasicField<T, A, "traversal"> {
+    throw new Error("not implemented");
+  }
+
+  up(relationship?: Entity | AnyComponent): BasicField<T, A, "traversal"> {
+    throw new Error("not implemented");
+  }
+
+  cascade(): BasicField<T, A, "traversal"> {
+    throw new Error("not implemented");
+  }
+
+  parentsBeforeChildren(): BasicField<T, A, "traversal"> {
+    return this.cascade();
+  }
+
+  desc(): BasicField<T, A, "traversal"> {
+    throw new Error("not implemented");
+  }
+
+  childrenBeforeParents(): BasicField<T, A, "traversal"> {
+    return this.cascade().desc();
+  }
 
   _getField() {
     return {
