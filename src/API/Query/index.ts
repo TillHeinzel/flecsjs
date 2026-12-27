@@ -1,5 +1,4 @@
 export {
-  makeQuery,
   type DatatypePlaceholder,
   type Field,
   type Filter,
@@ -7,7 +6,6 @@ export {
   type QueryType,
   type QueryWithEntityAccess,
   type SourceType,
-  type VariableWriteStyle as VariableUseStyle,
 } from "./makeQuery";
 
 export {

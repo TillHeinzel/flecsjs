@@ -1,4 +1,3 @@
-import { BackendWorld } from "#/index";
 import * as Tup from "#/Utility/Tuples";
 import { Entity } from "../BasicTypes";
 
@@ -14,24 +13,6 @@ export type QueryType<Ts extends AnyTerm[]> = QueryAccessType<
   Ts,
   FieldAccessors<Ts>
 >;
-
-export function makeQuery<Ts extends AnyTerm[]>(
-  backend: BackendWorld,
-  cacheStrategy: CacheStrategy,
-  ts: Ts,
-): QueryType<Ts> {
-  throw new Error("not implemented");
-  // const QueryConstructor = ts
-  //   .map((t) => (isField(t) ? t._getField() : t._getFilter()))
-  //   .some((t) => t._getSourceType() === "this")
-  //   ? QueryWithEntityAccess
-  //   : Query;
-
-  // return new QueryConstructor(ts, cacheStrategy) as QueryAccessType<
-  //   Ts,
-  //   FieldAccessors<Ts>
-  // >;
-}
 
 type QueryAccessType<Ts extends AnyTerm[], params extends unknown[]> =
   IsAnySourceThisOrTraversal<Ts> extends true
@@ -72,11 +53,6 @@ type GetSourceType<T extends AnyTerm> =
 export type DatatypePlaceholder<T> = {};
 
 export type SourceType = "this" | "other" | "mixed" | "traversal";
-
-export type VariableWriteStyle =
-  | "DefinitelyWrites"
-  | "MaybeWrites"
-  | "NoWrite_IgnoresUnset";
 
 export type Field<T, A extends AccessType, S extends SourceType> = {
   _getField(): {
@@ -141,12 +117,6 @@ export type TermAccessor<T extends AnyTerm> =
             ? NoAccess<Type>
             : never;
 
-export type CacheStrategy =
-  | "queryCacheDefault"
-  | "queryCacheNone"
-  | "queryCacheAuto"
-  | "queryCacheAll";
-
 export type QueryBase<Ts extends unknown[], Extension> = {
   each(callback: (...ts: Ts) => void): void;
 
@@ -161,10 +131,8 @@ export type WithEntityAccess<Ts extends unknown[]> = {
 
 export type Query<Ts extends unknown[]> = QueryBase<Ts, {}>;
 
-export type QueryWithEntityAccess<Ts extends unknown[]> = QueryBase<
-  Ts,
-  WithEntityAccess<Ts>
->;
+export type QueryWithEntityAccess<Ts extends unknown[]> = QueryBase<Ts, {}> &
+  WithEntityAccess<Ts>;
 
 export type QueryIterator<Ts extends unknown[]> = IteratorObject<
   TableIterator<Ts>

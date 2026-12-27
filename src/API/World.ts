@@ -8,8 +8,8 @@ import {
 import { Component, Entity, wildcard } from "./BasicTypes";
 import { Pair } from "./BasicTypes/Pair";
 import { AnySingleIndex } from "./BasicTypes/types";
-import { makeQuery, QueryType } from "./Query";
-import { mapToTerms, MapToTerms, QueryTermAble } from "./QueryTerms";
+import { QueryType } from "./Query";
+import { MapToTerms, QueryTermAble } from "./QueryTerms";
 
 export class World<
   M extends FlecsModule = FlecsModule,
@@ -155,25 +155,25 @@ export class World<
   }
 
   query<Ts extends QueryTermAble[]>(...terms: Ts): QueryType<MapToTerms<Ts>> {
-    return makeQuery(this.backend, "queryCacheDefault", mapToTerms(terms));
+    throw new Error("not implemented");
   }
 
   uncachedQuery<Ts extends QueryTermAble[]>(
     ...terms: Ts
   ): QueryType<MapToTerms<Ts>> {
-    return makeQuery(this.backend, "queryCacheNone", mapToTerms(terms));
+    throw new Error("not implemented");
   }
 
   cachedQuery<Ts extends QueryTermAble[]>(
     ...terms: Ts
   ): QueryType<MapToTerms<Ts>> {
-    return makeQuery(this.backend, "queryCacheAuto", mapToTerms(terms));
+    throw new Error("not implemented");
   }
 
   forceCachedQuery<Ts extends QueryTermAble[]>(
     ...terms: Ts
   ): QueryType<MapToTerms<Ts>> {
-    return makeQuery(this.backend, "queryCacheAll", mapToTerms(terms));
+    throw new Error("not implemented");
   }
 
   getStage(stageId: number): Stage {
@@ -181,11 +181,9 @@ export class World<
   }
 }
 
-class Stage {
-  merge() {
-    throw new Error("not implemented");
-  }
-}
+type Stage = {
+  merge(): void;
+};
 
 export type MappedComponents<T extends { [k: string]: z.ZodType }> = {
   [k in keyof T]: MappedComponent<T[k]>;

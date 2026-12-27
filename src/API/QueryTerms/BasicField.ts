@@ -19,8 +19,6 @@ export class BasicField<
 
   data: BasicTermHolder<A, S>;
 
-  datatypePlaceholder: DatatypePlaceholder<T> = {};
-
   constructor(data: BasicTermHolder<A, S>) {
     this.data = data;
   }
@@ -43,9 +41,6 @@ export class BasicField<
   }
   defaultAccess() {
     return this.access("DefaultAccess");
-  }
-  filterOnly() {
-    return this.access("FilterOnly");
   }
 
   source(s: "$this"): BasicField<T, A, "this">;
