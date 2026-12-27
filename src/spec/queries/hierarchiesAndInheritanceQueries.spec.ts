@@ -47,7 +47,7 @@ describe("Queries with hierarchies and inheritance", () => {
       names.push(e.getName()!);
     });
 
-    expect(names).toIncludeSameMembers(["denmark", "copenhagen"]);
+    expect(names).toIncludeSameMembers(["denmark", "copenhagen", "jens"]);
     // if the second in the pair with a transitive relationship is a variable,
     // each "level" of the transitivity is matched individually
     const query2 = world.query(field([locatedIn, "$Place"]));
