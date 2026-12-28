@@ -1,5 +1,6 @@
 import { AccessType, DatatypePlaceholder, Field, SourceType } from "../Query";
 import { AnyBasicField } from "./BasicField";
+import { serializeTerm } from "./serialize";
 
 export type AnyOneOfTerm = OneOfTerm<AnyBasicField[]>;
 
@@ -35,6 +36,8 @@ export class OneOfTerm<Ts extends OneOfInput[]> implements Field<
       _getAccessorType: () => {
         return this.accessType;
       },
+      serialize: () =>
+        this.terms.map((term) => serializeTerm(term)).join(" || "),
     };
   }
 }

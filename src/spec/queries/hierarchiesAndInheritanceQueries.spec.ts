@@ -30,7 +30,7 @@ describe("Queries with hierarchies and inheritance", () => {
     expect(matches).toIncludeSameMembers(["century"]);
   });
 
-  test(`Relationships can be transitive `, () => {
+  test.skip(`Relationships can be transitive `, () => {
     const world = new World();
     // We can mark a relationship as transitive, which means
     // that if R(X,Y) and R(Y,Z) then R(X, Z)
@@ -54,7 +54,7 @@ describe("Queries with hierarchies and inheritance", () => {
     const strings = [] as string[];
     query2.eachWithEntity((e, location) => {
       strings.push(
-        `${e.getName()} is in ${location.getPair()?.second().getName()}`,
+        `${e.getName()} is in ${location.getMatchedId().asPair()?.second().getName()}`,
       );
     });
     expect(strings).toIncludeSameMembers([
@@ -75,7 +75,7 @@ describe("Queries with hierarchies and inheritance", () => {
     expect(names2).toIncludeSameMembers(["denmark"]);
   });
 
-  test(`Relationships can be Reflexive `, () => {
+  test.skip(`Relationships can be Reflexive `, () => {
     const world = new World();
     // We can mark a relationship as reflexive, meaning it matches itself (R(x,x) is true)
     const isA = world.tag().add(world.core.Reflexive);

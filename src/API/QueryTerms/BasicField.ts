@@ -1,6 +1,7 @@
 import { AnyComponent, Entity, TermSourceIn } from "../BasicTypes";
 import { AccessType, DatatypePlaceholder, Field, SourceType } from "../Query";
 import { BasicTermHolder, getTypedSource } from "./BasicTermHolder";
+import { serializeBasicTerm } from "./serialize";
 
 export type BasicFieldAccessType = AccessType | "DefaultAccess";
 
@@ -86,6 +87,7 @@ export class BasicField<
       _getAccessorType: () => {
         return applyDefaultAccessType(this.data.accessor, this.data.sourceType);
       },
+      serialize: () => serializeBasicTerm(this.data),
     };
   }
 }

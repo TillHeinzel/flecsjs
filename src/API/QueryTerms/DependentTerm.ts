@@ -1,5 +1,6 @@
 import { DatatypePlaceholder, Field } from "../Query";
 import { BasicTermHolder } from "./BasicTermHolder";
+import { serializeBasicTerm } from "./serialize";
 
 export type AnyDependentTerm = DependentTerm<unknown>;
 
@@ -24,6 +25,7 @@ export class DependentTerm<T> implements Field<T, "ReadWrite", "this"> {
       _getSourceType() {
         return "this" as const;
       },
+      serialize: () => serializeBasicTerm(this.data),
     };
   }
 }

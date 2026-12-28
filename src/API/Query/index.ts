@@ -6,6 +6,7 @@ export {
   type QueryType,
   type QueryWithEntityAccess,
   type SourceType,
+  makeQuery,
 } from "./makeQuery";
 
 export {

@@ -1,5 +1,6 @@
 import { Variable } from "../BasicTypes";
 import { Filter } from "../Query/makeQuery";
+import { quote, serializeReference } from "./serialize";
 
 export class NameSubstringOperator implements Filter<"mixed"> {
   _nameSubstringOperatorBrand: undefined = undefined;
@@ -21,6 +22,8 @@ export class NameSubstringOperator implements Filter<"mixed"> {
       _getAccessorType() {
         return "FilterOnly" as const;
       },
+      serialize: () =>
+        `${serializeReference(this.lhs)} ~= ${quote(this.rhs)}`,
     };
   }
 }

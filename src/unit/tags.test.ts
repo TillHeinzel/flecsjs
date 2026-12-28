@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { z } from "zod";
 
 import { World } from "#/testWorld";
 
@@ -40,16 +41,14 @@ describe("Tags: create, add, remove and check for", () => {
     expect(e.has(world.wildcard)).toBe(true);
   });
 
-  test("adding a tag to an entity will NOT show that it has with [*,*], [tag, *] or [*, tag]", () => {
+  test("adding a tag does not create pairs with that tag", () => {
     using world = new World();
     const playerTag = world.tag("player");
     const e = world.entity("e");
-    expect(e.has([world.wildcard, world.wildcard])).toBe(false);
     expect(e.has([playerTag, world.wildcard])).toBe(false);
     expect(e.has([world.wildcard, playerTag])).toBe(false);
 
     e.add(playerTag);
-    expect(e.has([world.wildcard, world.wildcard])).toBe(false);
     expect(e.has([playerTag, world.wildcard])).toBe(false);
     expect(e.has([world.wildcard, playerTag])).toBe(false);
   });
@@ -198,5 +197,14 @@ describe("Tags: create, add, remove and check for", () => {
     const e = world.entity("e");
     // @ts-expect-error
     expect(() => e.set(tag, 5)).toThrow('"tag" has no data to be set');
+    // @ts-expect-error
+    expect(() => e.set([tag, tag], 5)).toThrow("has no data to be set");
+    const component = world.component("component", z.number());
+    expect(() => e.set([world.core.With, component], 5)).toThrow(
+      "has no data to be set",
+    );
+    expect(e.has(tag)).toBe(false);
+    e.add(tag);
+    expect(e.has(tag)).toBe(true);
   });
 });

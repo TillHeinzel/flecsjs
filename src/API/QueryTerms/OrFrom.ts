@@ -1,5 +1,6 @@
 import type { Entity } from "#/index";
 import { Filter, SourceType } from "../Query";
+import { serializeReference } from "./serialize";
 
 export class OrFromTerm<S extends SourceType> implements Filter<S> {
   _orFromTermBrand: undefined = undefined;
@@ -13,8 +14,9 @@ export class OrFromTerm<S extends SourceType> implements Filter<S> {
       },
 
       _getAccessorType() {
-        throw new Error("orFrom implemented");
+        return "FilterOnly" as const;
       },
+      serialize: () => `or|${serializeReference(this.from)}`,
     };
   }
 }

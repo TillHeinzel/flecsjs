@@ -2,6 +2,7 @@ import { AnyComponent, Entity, TermSourceIn } from "../BasicTypes";
 import { DatatypePlaceholder, Field, SourceType } from "../Query";
 import { AccessType } from "../Query/MatchAccessors";
 import { BasicTermHolder, getTypedSource } from "./BasicTermHolder";
+import { serializeBasicTerm } from "./serialize";
 
 export type OptionalAccessTypes =
   | Exclude<AccessType, "FilterOnly">
@@ -90,6 +91,7 @@ export class OptionalTerm<
       _getAccessorType: () => {
         return applyDefaultAccessType(this.data.accessor);
       },
+      serialize: () => serializeBasicTerm(this.data, "?"),
     };
   }
 }

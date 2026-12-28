@@ -1,5 +1,6 @@
 import { Filter, SourceType } from "../Query";
 import { BasicFilter } from "./BasicFilter";
+import { prefixOperator, serializeTerm } from "./serialize";
 
 export class NotTerm<S extends SourceType> implements Filter<S> {
   _notTermBrand: undefined = undefined;
@@ -13,8 +14,9 @@ export class NotTerm<S extends SourceType> implements Filter<S> {
       },
 
       _getAccessorType() {
-        throw new Error("not implemented");
+        return "FilterOnly" as const;
       },
+      serialize: () => prefixOperator(serializeTerm(this.nested), "!"),
     };
   }
 }

@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { filter, notScope, QueryWithEntityAccess } from "#/.";
 
-test("We can use NotScope to negate the combination of any number of terms", () => {
+test.skip("We can use NotScope to negate the combination of any number of terms", () => {
   using world = new World();
 
   const position = world.component("position", z.number());

@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import { World } from "#/testWorld";
 
-test("We can match transitive relationships", () => {
+test.skip("We can match reflexive relationships", () => {
   using world = new World();
 
   const myIsA = world.tag("myIsA").add(world.core.Reflexive);

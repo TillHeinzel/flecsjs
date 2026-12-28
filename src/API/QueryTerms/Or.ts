@@ -1,5 +1,6 @@
 import { Filter, SourceType } from "../Query";
 import { BasicFilter } from "./BasicFilter";
+import { serializeTerm } from "./serialize";
 
 export class OrTerm<S extends SourceType> implements Filter<S> {
   _orTermBrand: undefined = undefined;
@@ -17,8 +18,10 @@ export class OrTerm<S extends SourceType> implements Filter<S> {
       },
 
       _getAccessorType() {
-        throw new Error("not implemented");
+        return "FilterOnly" as const;
       },
+      serialize: () =>
+        this.nested.map((term) => serializeTerm(term)).join(" || "),
     };
   }
 }

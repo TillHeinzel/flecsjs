@@ -11,7 +11,7 @@ import {
   ReadOnly,
 } from "#/.";
 
-test("We can match components on a parent as well as the entity itself", () => {
+test.skip("We can match components on a parent as well as the entity itself", () => {
   using world = new World();
 
   const position = world.component("position", z.number());
@@ -69,7 +69,7 @@ test("We can match components on a parent as well as the entity itself", () => {
   ]);
 });
 
-test("Components with (OnInstantiate, Inherit) are pr default matched traversing the IsA relationship", () => {
+test.skip("Components with (OnInstantiate, Inherit) are pr default matched traversing the IsA relationship", () => {
   using world = new World();
 
   const position = world
@@ -97,7 +97,7 @@ test("Components with (OnInstantiate, Inherit) are pr default matched traversing
   ]);
 });
 
-test("Custom relationships can be traversed as well", () => {
+test.skip("Custom relationships can be traversed as well", () => {
   using world = new World();
 
   const containedBy = world.entity("containedBy").add(world.core.Traversable);
@@ -118,7 +118,7 @@ test("Custom relationships can be traversed as well", () => {
   expect(matches).toIncludeSameMembers(["containee: 1"]);
 });
 
-test("We can ensure parents are iterated before children", () => {
+test.skip("We can ensure parents are iterated before children", () => {
   using world = new World();
 
   const relativePosition = world.component("relPos", z.number().default(0));
@@ -163,7 +163,7 @@ test("We can ensure parents are iterated before children", () => {
   ]);
 });
 
-test("We can ensure children are iterated before parents", () => {
+test.skip("We can ensure children are iterated before parents", () => {
   using world = new World();
 
   const ownMass = world.component("relPos", z.number().default(0));

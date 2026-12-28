@@ -80,6 +80,63 @@ describe("components: create, add, set, remove, check for", () => {
     expect(() => e.set(health, 101)).toThrow("Invalid component data");
   });
 
+  test("invalid writes and repeated adds preserve existing component data", () => {
+    using world = new World();
+    const health = world.component("health", z.number().min(0));
+    const e = world.entity().set(health, 10);
+
+    expect(() => e.set(health, -1)).toThrow("Invalid component data");
+    e.add(health);
+    e.disableComponent(health);
+    e.add(health);
+    e.enableComponent(health);
+    expect(e.get(health)).toBe(10);
+  });
+
+  test("component pairs validate writes and initialize defaults", () => {
+    using world = new World();
+    const amount = world.component("amount", z.number().min(0).default(4));
+    const relationship = world.tag("relationship");
+    const target = world.tag("target");
+    const pair = world.pair(relationship, amount);
+    const e = world.entity();
+    const other = world.entity();
+    const firstPair = world.pair(amount, target);
+
+    e.add([amount, target]).add(pair);
+    other.add([relationship, amount]).add(firstPair);
+    expect(e.get([amount, target])).toBe(4);
+    expect(e.get(pair)).toBe(4);
+    expect(other.get([relationship, amount])).toBe(4);
+    expect(other.get(firstPair)).toBe(4);
+    expect(() => e.set([amount, target], -1)).toThrow("Invalid component data");
+    expect(() => e.set(pair, -1)).toThrow("Invalid component data");
+    expect(e.get([amount, target])).toBe(4);
+    expect(e.get(pair)).toBe(4);
+  });
+
+  test("pair-is-tag relationships remain tags when the target is a component", () => {
+    using world = new World();
+    const target = world.component("target", z.number());
+    const relation = world.tag("relation");
+    const pair = world.pair(world.core.With, target);
+
+    expect(pair.hasData()).toBe(false);
+    relation.add(pair);
+    expect(relation.has(pair)).toBe(true);
+  });
+
+  test("schema transformations are applied once when reading", () => {
+    using world = new World();
+    const label = world.component(
+      "label",
+      z.string().transform((s) => `${s}!`),
+    );
+    const e = world.entity().set(label, "hello");
+
+    expect(e.get(label)).toBe("hello!");
+  });
+
   test("clearing an entity removes all components from the entity", () => {
     using world = new World();
     const e = world.entity("e");

@@ -35,7 +35,7 @@ test("childof hierarchy", () => {
   expect(mercury.has([world.core.ChildOf, sun])).toBe(true);
 
   // the parent will become part of the path of the child
-  expect(mercury.getPath()).toEqual("sun::mercury");
+  expect(mercury.getPath()).toEqual("sun.mercury");
 
   const venus = world
     .entity("venus") //
@@ -48,7 +48,7 @@ test("childof hierarchy", () => {
 
   const earth = world
     // we can add the parent by passing a path on creation
-    .entity("sun::earth")
+    .entity("sun.earth")
     .set(position, { x: 30, y: 0 })
     .add(planet);
 
@@ -56,14 +56,14 @@ test("childof hierarchy", () => {
 
   const luna = world
     // path can be nested arbitrarily deep
-    .entity("sun::earth::luna")
+    .entity("sun.earth.luna")
     .set(position, { x: 40, y: 0 })
     .add(moon);
 
   expect(luna.getParent().isSameAs(earth)).toBe(true);
 
   // Lookup the earth by name. This needs to use the namespaced name or it won't work
-  const e = world.lookupEntity("sun::earth");
+  const e = world.lookupEntity("sun.earth");
   expect(e).toEqual(earth);
 
   // Lookup the moon by name relative
@@ -102,10 +102,10 @@ test("childof hierarchy", () => {
 
   expect(list).toEqual([
     { name: "sun", pos: { x: 0, y: 0 } },
-    { name: "sun::mercury", pos: { x: 10, y: 0 } },
-    { name: "sun::venus", pos: { x: 20, y: 0 } },
-    { name: "sun::earth", pos: { x: 30, y: 0 } },
-    { name: "sun::earth::luna", pos: { x: 70, y: 0 } },
+    { name: "sun.mercury", pos: { x: 10, y: 0 } },
+    { name: "sun.venus", pos: { x: 20, y: 0 } },
+    { name: "sun.earth", pos: { x: 30, y: 0 } },
+    { name: "sun.earth.luna", pos: { x: 70, y: 0 } },
   ]);
 
   // We can also get all the children of the world, which are all objects that are not children of anything else
@@ -135,4 +135,33 @@ test("childof hierarchy", () => {
   spaceship.destruct();
   expect(spaceship.isAlive()).toBe(false);
   expect(cockpit.isAlive()).toBe(false);
+});
+
+test("dotted paths resolve nested entities, components, and tags in queries", () => {
+  using world = new World();
+  const root = world.entity("root");
+  const leaf = world.entity("root.child.leaf");
+  world.entity("other.child.leaf");
+  const position = world.component("types.position", z.number());
+  const active = world.tag("types.active");
+  world.entity("subject").set(position, 3).add(active);
+
+  expect(root.lookup("child.leaf")?.isSameAs(leaf)).toBe(true);
+  expect(world.lookupEntity("root.child.leaf")?.isSameAs(leaf)).toBe(true);
+  const foundDuringImport = world.importModule({
+    name: "module",
+    register: (world: World) => {
+      world.entity("root.child.leaf");
+      return root.lookup("child.leaf");
+    },
+  });
+  expect(foundDuringImport?.isSameAs(leaf)).toBe(true);
+  expect(position.getPath()).toBe("types.position");
+  expect(active.getPath()).toBe("types.active");
+
+  const matches: string[] = [];
+  world.query(position, active).eachWithEntity((entity) => {
+    matches.push(entity.getName());
+  });
+  expect(matches).toEqual(["subject"]);
 });

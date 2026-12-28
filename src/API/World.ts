@@ -8,8 +8,8 @@ import {
 import { Component, Entity, wildcard } from "./BasicTypes";
 import { Pair } from "./BasicTypes/Pair";
 import { AnySingleIndex } from "./BasicTypes/types";
-import { QueryType } from "./Query";
-import { MapToTerms, QueryTermAble } from "./QueryTerms";
+import { makeQuery, QueryType } from "./Query";
+import { mapToTerms, MapToTerms, QueryTermAble } from "./QueryTerms";
 
 export class World<
   M extends FlecsModule = FlecsModule,
@@ -19,8 +19,8 @@ export class World<
   }
 
   core = {
-    ...asEntities(["IsA", "Disabled"], this.backend, "flecs.core."),
-    ...asEntities(
+    ...asCoreEntities(["IsA", "Disabled"], this.backend),
+    ...asCoreEntities(
       [
         "Acyclic",
         "CanToggle",
@@ -42,31 +42,27 @@ export class World<
         "With",
       ],
       this.backend,
-      "flecs.core.",
     ),
-    ...asEntities(
+    ...asCoreEntities(
       ["OnDelete", "OnDeleteTarget", "Remove", "Delete", "Panic"],
       this.backend,
-      "flecs.core.",
     ),
-    ...asEntities(
+    ...asCoreEntities(
       ["OnInstantiate", "Override", "Inherit", "DontInherit"],
       this.backend,
-      "flecs.core.",
     ),
-    ...asEntities(["ChildOf", "OrderedChildren"], this.backend, "flecs.core."),
+    ...asCoreEntities(["ChildOf", "OrderedChildren"], this.backend),
     Parent: new Component(
-      "flecs.core.Parent",
+      coreId("Parent", this.backend),
       this.backend,
       z.instanceof(Entity),
     ),
   };
 
   builtin = {
-    ...asEntities(
+    ...asBuiltinEntities(
       ["DontSerializeComponentValues"],
       this.backend,
-      "wrapper.builtin.",
     ),
   };
 
@@ -92,7 +88,7 @@ export class World<
   }
 
   tag(name?: string): Entity {
-    return new Entity(this.backend.entity(name ?? ""), this.backend);
+    return new Entity(this.backend.tag(name ?? ""), this.backend);
   }
 
   pair<First extends AnySingleIndex, Second extends AnySingleIndex>(
@@ -140,40 +136,49 @@ export class World<
 
     if (this.modules.has(name)) return this.modules.get(name) as T;
 
-    const t = m.register(this as unknown as World<FlecsModule>);
-    this.modules.set(name, t);
-
-    return t;
+    if (!name) throw new Error("Module name must not be empty");
+    const previousScope = this.backend.enterModule(name);
+    try {
+      const result = m.register(this as unknown as World<FlecsModule>);
+      this.modules.set(name, result);
+      return result;
+    } finally {
+      this.backend.leaveModule(previousScope);
+    }
   }
 
   toJson(): string {
-    return this.backend.toJson();
+    const json = this.backend.toJson();
+    if (!json) throw new Error("Unable to serialize world");
+    return json;
   }
 
   fromJson(json: string) {
-    this.backend.fromJson(json);
+    if (!this.backend.fromJson(json)) {
+      throw new Error("Unable to deserialize world");
+    }
   }
 
   query<Ts extends QueryTermAble[]>(...terms: Ts): QueryType<MapToTerms<Ts>> {
-    throw new Error("not implemented");
+    return makeQuery(this.backend, "default", mapToTerms(terms));
   }
 
   uncachedQuery<Ts extends QueryTermAble[]>(
     ...terms: Ts
   ): QueryType<MapToTerms<Ts>> {
-    throw new Error("not implemented");
+    return makeQuery(this.backend, "none", mapToTerms(terms));
   }
 
   cachedQuery<Ts extends QueryTermAble[]>(
     ...terms: Ts
   ): QueryType<MapToTerms<Ts>> {
-    throw new Error("not implemented");
+    return makeQuery(this.backend, "auto", mapToTerms(terms));
   }
 
   forceCachedQuery<Ts extends QueryTermAble[]>(
     ...terms: Ts
   ): QueryType<MapToTerms<Ts>> {
-    throw new Error("not implemented");
+    return makeQuery(this.backend, "all", mapToTerms(terms));
   }
 
   getStage(stageId: number): Stage {
@@ -198,12 +203,28 @@ export type Module<T> = {
   register(world: World): T;
 };
 
-function asEntities<T extends string>(
+function asBuiltinEntities<T extends string>(
   names: T[],
   backend: BackendWorld,
-  prefix: string = "",
 ): Record<T, Entity> {
-  return names.reduce((r, key) => {
-    return { ...r, [key]: new Entity(prefix + key, backend) };
+  return names.reduce((result, name) => {
+    const id = backend.lookup(`.wrapper.builtin.${name}`);
+    if (!id) throw new Error(`Unable to resolve wrapper entity: ${name}`);
+    return { ...result, [name]: new Entity(id, backend) };
+  }, {}) as Record<T, Entity>;
+}
+
+function coreId(name: string, backend: BackendWorld): string {
+  const id = backend.lookup(`.flecs.core.${name}`);
+  if (!id) throw new Error(`Unable to resolve Flecs core entity: ${name}`);
+  return id;
+}
+
+function asCoreEntities<T extends string>(
+  names: T[],
+  backend: BackendWorld,
+): Record<T, Entity> {
+  return names.reduce((result, name) => {
+    return { ...result, [name]: new Entity(coreId(name, backend), backend) };
   }, {}) as Record<T, Entity>;
 }

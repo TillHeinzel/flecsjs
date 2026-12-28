@@ -1,5 +1,6 @@
 import { Entity, Variable } from "../BasicTypes";
 import { Filter } from "../Query/makeQuery";
+import { quote, serializeReference } from "./serialize";
 
 export class EqualsOperator implements Filter<"mixed"> {
   _equalsOperatorBrand: undefined = undefined;
@@ -21,6 +22,12 @@ export class EqualsOperator implements Filter<"mixed"> {
       _getAccessorType() {
         return "FilterOnly" as const;
       },
+      serialize: () =>
+        `${serializeReference(this.lhs)} == ${
+          typeof this.rhs === "string"
+            ? quote(this.rhs)
+            : serializeReference(this.rhs)
+        }`,
     };
   }
 }

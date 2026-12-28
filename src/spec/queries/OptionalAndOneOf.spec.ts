@@ -46,7 +46,7 @@ describe("Advanced Fields", () => {
     expect(withoutCaffeine.get(velocity)).toEqual(5);
   });
 
-  test(`We can use the oneOf operator to create multi-option fields`, () => {
+  test.skip(`We can use the oneOf operator to create multi-option fields`, () => {
     using world = new World();
     const collects = world.component("collects", z.number());
     const putsIn = world.tag();

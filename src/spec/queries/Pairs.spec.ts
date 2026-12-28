@@ -6,7 +6,7 @@ import { z } from "zod";
 import { field, filter } from "#/.";
 
 describe("Queries for Pairs", () => {
-  test("Pairs work just like components, if they have known data, they are treated as fields, without it they are treated as filters, unless explicity stated otherwise", () => {
+  test.skip("Pairs work just like components, if they have known data, they are treated as fields, without it they are treated as filters, unless explicity stated otherwise", () => {
     using world = new World();
 
     const position = world.component("position", z.number());

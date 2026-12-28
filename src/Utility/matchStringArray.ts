@@ -11,7 +11,7 @@ export function matchesString([entity, match]: [Fiecs.Entity, AnyAccessor[]]) {
   return [
     entity.getName(),
     match.map((a) => {
-      const comp = a.getComponent();
+      const comp = a.getMatchedId();
 
       return `${a.type()}("${comp ? comp.getName() : "undefined"}" from "${a.getSource().getName()}")`;
     }),
@@ -26,11 +26,7 @@ export function matchStringArray(it: MatchIterator) {
 
 export function matchString([entity, match]: [Fiecs.Entity, AnyAccessor[]]) {
   return `${entity.getName()}; ${match.reduce((prev, a) => {
-    const comp = a.getComponent()
-      ? a.getComponent()
-      : a.getPair()
-        ? a.getPair()
-        : undefined;
+    const comp = a.getMatchedId();
 
     return (
       prev +

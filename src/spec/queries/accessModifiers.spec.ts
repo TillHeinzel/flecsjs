@@ -44,7 +44,7 @@ describe("Access modifiers", () => {
       .eachWithEntity((e, p, v, a, cache) => {
         // NoAccess can still access the underlying component,
         // but we'll have to fiddle to get the type
-        const vComp = v.getComponent()!.asComponent(z.number())!;
+        const vComp = v.getMatchedId().asEntity()!.asComponent(z.number())!;
 
         const velocity = e.get(vComp)!;
 

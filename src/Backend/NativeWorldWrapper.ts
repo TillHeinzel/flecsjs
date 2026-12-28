@@ -36,16 +36,21 @@ export interface BackendWorld {
   registerStringComponent(name: string): boolean;
   callNative(fn: number): boolean;
   entity(path: string): string;
+  tag(path: string): string;
   lookup(path: string): string;
   component(name: string): string;
+  enterModule(name: string): string;
+  leaveModule(previousScope: string): void;
   pair(first: string, second: string): string;
   name(id: string): string;
   same(a: string, b: string): boolean;
   pairHasData(id: string): boolean;
+  idHasData(id: string): boolean;
   isPair(id: string): boolean;
   add(entity: string, id: string): boolean;
   remove(entity: string, id: string): boolean;
   has(entity: string, id: string): boolean;
+  owns(entity: string, id: string): boolean;
   set(entity: string, id: string, value: string): boolean;
   get(entity: string, id: string): string;
   alive(id: string): boolean;
@@ -61,6 +66,28 @@ export interface BackendWorld {
   type(id: string): string;
   toJson(): string;
   fromJson(json: string): boolean;
+  queryCreate(
+    identifier: string,
+    expression: string,
+    cacheKind: number,
+  ): boolean;
+  queryIter(identifier: string): number;
+  queryIterNext(pointer: number): number;
+  queryIterFini(pointer: number): boolean;
+  queryTermField(identifier: string, termIndex: number): number;
+  queryIterCount(pointer: number): number;
+  queryIterGetEntityId(pointer: number, row: number): string;
+  queryIterGetVar(pointer: number, name: string): string;
+  queryIterSource(pointer: number, field: number, row: number): string;
+  queryIterMatchedId(pointer: number, field: number, row: number): string;
+  queryIterFieldIsSet(pointer: number, field: number, row: number): number;
+  getQueryValueAsJson(pointer: number, field: number, row: number): string;
+  setQueryValueFromJson(
+    pointer: number,
+    field: number,
+    row: number,
+    json: string,
+  ): boolean;
 }
 
 /** The part of a wasm image's module that flecsjs relies on. */

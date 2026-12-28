@@ -1,6 +1,7 @@
 import { TermSourceIn } from "../BasicTypes";
 import { Filter, SourceType } from "../Query/makeQuery";
 import { BasicTermHolder, getTypedSource } from "./BasicTermHolder";
+import { serializeBasicTerm } from "./serialize";
 
 export class BasicFilter<S extends SourceType> implements Filter<S> {
   _basicFilterBrand12: undefined = undefined;
@@ -28,6 +29,7 @@ export class BasicFilter<S extends SourceType> implements Filter<S> {
       _getAccessorType() {
         return "FilterOnly" as const;
       },
+      serialize: () => serializeBasicTerm(this.data),
     };
   }
 

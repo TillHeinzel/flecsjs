@@ -1,5 +1,6 @@
 import type { Entity } from "#/index";
 import { Filter, SourceType } from "../Query";
+import { serializeReference } from "./serialize";
 
 export class AndFromTerm<S extends SourceType> implements Filter<S> {
   _andFromTermBrand: undefined = undefined;
@@ -13,8 +14,9 @@ export class AndFromTerm<S extends SourceType> implements Filter<S> {
       },
 
       _getAccessorType() {
-        throw new Error("not implemented");
+        return "FilterOnly" as const;
       },
+      serialize: () => `and|${serializeReference(this.from)}`,
     };
   }
 }

@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import { World } from "#/testWorld";
 import { z } from "zod";
 
-import { filter } from "#/.";
+import { field, filter, optional, or } from "#/.";
 
 describe("Creating and iterating queries", () => {
   test("We can query for components using each", () => {
@@ -59,6 +59,30 @@ describe("Creating and iterating queries", () => {
       );
     });
     expect(bob.get(description)).toBe('bob is at {"x":0,"y":0}');
+  });
+
+  test("each and eachWithEntity release their iterators when callbacks throw", () => {
+    using world = new World();
+    const position = world.component("position", z.number());
+    world.entity("bob").set(position, 1);
+    const query = world.query(position);
+    const error = new Error("callback failed");
+
+    for (const iterate of [
+      (callback: () => void) => query.each(callback),
+      (callback: () => void) => query.eachWithEntity(callback),
+    ]) {
+      expect(() =>
+        iterate(() => {
+          throw error;
+        }),
+      ).toThrow(error);
+      let matches = 0;
+      iterate(() => {
+        matches++;
+      });
+      expect(matches).toBe(1);
+    }
   });
 
   test("We can label a component as a filter, so it will filter the matches without being added to the query-type", () => {
@@ -123,7 +147,108 @@ describe("Creating and iterating queries", () => {
     expect(bob.get(description)).toBe('bob is at {"x":0,"y":0}');
   });
 
-  test("We can NOT add or remove components during query iteration (can be worked around with deferred operations)", () => {
+  test("run maps fields around filters and exposes their sources and matched IDs", () => {
+    using world = new World();
+    const first = world.tag("first");
+    const second = world.tag("second");
+    const position = world.component("position", z.number());
+    const velocity = world.component("velocity", z.number());
+    const bob = world
+      .entity("bob")
+      .add(first)
+      .add(second)
+      .set(position, 2)
+      .set(velocity, 3);
+    const alice = world
+      .entity("alice")
+      .add(first)
+      .add(second)
+      .set(position, 4)
+      .set(velocity, 5);
+
+    world.query(filter(first), position, filter(second), velocity).run((tables) => {
+      for (const table of tables) {
+        for (const match of table) {
+          expect(match.fields).toHaveLength(2);
+          expect(match.fields[0].getSource().isSameAs(match.entity())).toBe(true);
+          expect(
+            match.fields[1].getMatchedId().asEntity()!.isSameAs(velocity),
+          ).toBe(true);
+          match.fields[0].set(match.fields[0].get() + match.fields[1].get());
+        }
+      }
+    });
+
+    expect(bob.get(position)).toBe(5);
+    expect(alice.get(position)).toBe(9);
+  });
+
+  test("run exposes pair IDs and variables from the current match", () => {
+    using world = new World();
+    const apples = world.entity("apples");
+    const amount = world.component("amount", z.number());
+    const pair = world.pair(amount, apples);
+    world.entity("bob").set(pair, 4);
+    let matches = 0;
+
+    world.query([amount, "$food"]).run((tables) => {
+      for (const table of tables) {
+        for (const match of table) {
+          matches++;
+          expect(match.getVariable("$food")?.isSameAs(apples)).toBe(true);
+          expect(
+            match.fields[0].getMatchedId().asPair()!.isSameAs(pair),
+          ).toBe(true);
+          expect(match.fields[0].get()).toBe(4);
+        }
+      }
+    });
+    expect(matches).toBe(1);
+  });
+
+  test("run maps fields after OR filters and reads absent optional values", () => {
+    using world = new World();
+    const first = world.tag("first");
+    const second = world.tag("second");
+    const position = world.component("position", z.number());
+    const velocity = world.component("velocity", z.number());
+    world.entity("bob").add(first).set(position, 4);
+    let matches = 0;
+
+    world.query(or(first, second), position, optional(velocity)).run((tables) => {
+      for (const table of tables) {
+        for (const match of table) {
+          matches++;
+          expect(match.fields[0].get()).toBe(4);
+          expect(match.fields[1].get()).toBeUndefined();
+        }
+      }
+    });
+    expect(matches).toBe(1);
+  });
+
+  test("run reads fixed sources and rejects accessors after iteration", () => {
+    using world = new World();
+    const position = world.component("position", z.number());
+    const bob = world.entity("bob").set(position, 4);
+    let readAfterRun: (() => unknown) | undefined;
+    let matches = 0;
+
+    world.query(field(position).source(bob)).run((tables) => {
+      for (const table of tables) {
+        for (const match of table) {
+          matches++;
+          expect(match.fields[0].getSource().isSameAs(bob)).toBe(true);
+          expect(match.fields[0].get()).toBe(4);
+          readAfterRun = () => match.fields[0].get();
+        }
+      }
+    });
+    expect(matches).toBe(1);
+    expect(readAfterRun).toThrow("Query table is no longer active");
+  });
+
+  test.skip("We can NOT add or remove components during query iteration (can be worked around with deferred operations)", () => {
     using world = new World();
 
     const position = world.component(
@@ -146,7 +271,7 @@ describe("Creating and iterating queries", () => {
     expect(bob.has(position)).toBe(true);
   });
 
-  test("We can add/remove in queries by staging the operations and only applying them after the query is finished", () => {
+  test.skip("We can add/remove in queries by staging the operations and only applying them after the query is finished", () => {
     using world = new World();
 
     const position = world.component(

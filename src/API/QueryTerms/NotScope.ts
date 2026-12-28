@@ -1,4 +1,5 @@
 import { Filter, SourceType } from "../Query";
+import { serializeTerm } from "./serialize";
 
 export class NotScopeTerm<S extends SourceType> implements Filter<S> {
   _notScopeTermBrand: undefined = undefined;
@@ -12,8 +13,10 @@ export class NotScopeTerm<S extends SourceType> implements Filter<S> {
       },
 
       _getAccessorType() {
-        throw new Error("not implemented");
+        return "FilterOnly" as const;
       },
+      serialize: () =>
+        `!{ ${this.subFilters.map((term) => serializeTerm(term)).join(", ")} }`,
     };
   }
 }

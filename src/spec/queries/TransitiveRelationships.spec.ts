@@ -34,7 +34,7 @@ test("We can combine transitive relationships with variables", () => {
 
   const country = world.tag("country");
 
-  aarhus.add(country);
+  denmark.add(country);
 
   const matches = [] as string[];
   world

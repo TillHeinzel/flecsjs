@@ -1,4 +1,6 @@
 import {
+  AnyComponent,
+  Entity,
   QueryTermBase,
   TermSource,
   TermSourceIn,
@@ -17,6 +19,7 @@ export type BasicTermHolder<A, S extends SourceType> = {
   term: QueryTermBase;
   accessor: A;
   traversalFlags: TraversalFlag[];
+  traversalRelationship?: Entity | AnyComponent;
 } & TypedSource<S>;
 
 export function defaultTermHolder<A>(

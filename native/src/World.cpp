@@ -4,8 +4,12 @@
 
 #include <cstdint>
 #include <cstdlib>
+#include <cctype>
+#include <memory>
 #include <sstream>
 #include <string>
+#include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace {
@@ -24,9 +28,21 @@ class World {
             .assign_string([](std::string* data, const char *value) {
                 *data = value; // Assign new value to std::string
             });
+
+    world.entity("wrapper::builtin").add(flecs::Module);
+    definitionTag = world.entity("wrapper::builtin::Definition").id();
+    excludeTag = world.entity("wrapper::builtin::DontSerializeComponentValues").id();
   }
 
   ~World() {
+    while (!queryIterators.empty()) {
+      auto& it = queryIterators.back();
+      if (it->query) ecs_iter_fini(it.get());
+      queryIterators.pop_back();
+    }
+    for (const auto& [identifier, query] : queries) {
+      ecs_query_fini(query);
+    }
     if (restServer != nullptr) ecs_rest_server_fini(restServer);
   }
 
@@ -53,10 +69,11 @@ class World {
   }
 
   bool registerStringComponent(const std::string& name) {
-    auto component = world.component(name.c_str());
+    auto component = world.component(name.c_str(), ".", ".");
     component.add(flecs::CanToggle);
+    component.add(definitionTag);
     component.member<std::string>("value");
-
+    stringComponents.insert(component.id());
     return true;
   }
 
@@ -64,17 +81,35 @@ class World {
 
   std::string entity(const std::string& path) {
     if (!path.empty() && path[0] == '#') return path;
-    return id(world.entity(path.c_str()).id());
+    return id(world.entity(path.c_str(), ".", ".").id());
+  }
+
+  std::string tag(const std::string& path) {
+    auto result = world.entity(path.c_str(), ".", ".");
+    result.add(definitionTag);
+    return id(result.id());
   }
 
   std::string lookup(const std::string& path) {
-    auto e = world.lookup(path.c_str());
+    auto e = world.lookup(path.c_str(), ".", ".");
     return e ? id(e.id()) : "";
   }
 
   std::string component(const std::string& name) {
     registerStringComponent(name);
-    return id(world.lookup(name.c_str()).id());
+    return id(world.lookup(name.c_str(), ".", ".").id());
+  }
+
+  std::string enterModule(const std::string& name) {
+    auto previous = ecs_set_scope(world.c_ptr(), 0);
+    auto module = world.entity(name.c_str(), ".", ".");
+    module.add(flecs::Module);
+    ecs_set_scope(world.c_ptr(), module.id());
+    return id(previous);
+  }
+
+  void leaveModule(const std::string& previousScope) {
+    ecs_set_scope(world.c_ptr(), previousScope.empty() ? 0 : resolveId(previousScope));
   }
 
   std::string pair(const std::string& first, const std::string& second) {
@@ -93,12 +128,17 @@ class World {
   }
 
   bool same(const std::string& a, const std::string& b) {
-    return resolveId(a) == resolveId(b);
+    return resolveValue(a) == resolveValue(b);
   }
 
   bool pairHasData(const std::string& value) {
-    auto p = splitPair(value);
-    return p.size() == 2 && hasData(resolveId(p[0])) || p.size() == 2 && hasData(resolveId(p[1]));
+    return isPair(value) && idHasData(value);
+  }
+
+  bool idHasData(const std::string& value) {
+    auto component = resolveValue(value);
+    return component && ecs_id_is_valid(world.c_ptr(), component) &&
+           ecs_get_typeid(world.c_ptr(), component) != 0;
   }
 
   bool isPairValue(const std::string& value) { return isPair(value); }
@@ -117,6 +157,9 @@ class World {
     if (!ecs_has_id(world.c_ptr(), entity, component)) return false;
     return value.find('*') != std::string::npos ||
            ecs_is_enabled_id(world.c_ptr(), entity, component);
+  }
+  bool owns(const std::string& entityValue, const std::string& value) {
+    return ecs_owns_id(world.c_ptr(), resolveId(entityValue), resolveValue(value));
   }
   bool set(const std::string& entityValue, const std::string& value, const std::string& json) {
     auto component = resolveValue(value);
@@ -153,16 +196,15 @@ class World {
   }
   std::string setName(const std::string& value, const std::string& newName) {
     auto i = resolveId(value);
-    auto existing = world.lookup(newName.c_str());
+    auto existing = world.lookup(newName.c_str(), ".", ".");
     if (existing && existing.id() != i) return id(i);
     ecs_set_name(world.c_ptr(), i, newName.c_str());
     return id(i);
   }
   std::string path(const std::string& value) {
-    char* result = ecs_get_path_w_sep(world.c_ptr(), 0, resolveId(value), "::", "::");
+    char* result = ecs_get_path_w_sep(world.c_ptr(), 0, resolveId(value), ".", nullptr);
     std::string path = result ? result : "";
     if (result) ecs_os_free(result);
-    if (path.rfind("::", 0) == 0) path.erase(0, 2);
     return path;
   }
   bool enable(const std::string& value, bool enabled) {
@@ -203,11 +245,180 @@ class World {
     return strings(result);
   }
   std::string toJson() {
-    return world.to_json().c_str();
+    if (!ecs_is_alive(world.c_ptr(), definitionTag) ||
+        !ecs_is_alive(world.c_ptr(), excludeTag)) return "";
+    if (ecs_lookup_path_w_sep(world.c_ptr(), 0,
+          "::wrapper::builtin::DontSerializeComponentValues", "::", "::",
+          false) != excludeTag) return "";
+    ecs_query_desc_t queryDesc = {};
+    queryDesc.terms[0].id = ecs_pair(EcsChildOf, EcsFlecs);
+    queryDesc.terms[0].oper = EcsNot;
+    queryDesc.terms[0].src.id = EcsSelf | EcsUp;
+    queryDesc.terms[1].id = EcsModule;
+    queryDesc.terms[1].oper = EcsNot;
+    queryDesc.terms[1].src.id = EcsSelf | EcsUp;
+    queryDesc.terms[2].id = definitionTag;
+    queryDesc.terms[2].oper = EcsNot;
+    queryDesc.flags = EcsQueryMatchDisabled | EcsQueryMatchPrefab;
+    auto* query = ecs_query_init(world.c_ptr(), &queryDesc);
+    if (!query) return "";
+
+    auto it = ecs_query_iter(world.c_ptr(), query);
+    ecs_iter_to_json_desc_t desc = {};
+    desc.serialize_table = true;
+    desc.serialize_full_paths = true;
+    desc.serialize_entity_ids = true;
+    desc.serialize_values = true;
+    desc.serialize_parents_before_children = true;
+    desc.component_filter = &serializeComponent;
+    char* json = ecs_iter_to_json(&it, &desc);
+    ecs_query_fini(query);
+    if (!json) return "";
+    std::string result(json);
+    ecs_os_free(json);
+    return result;
   }
   bool fromJson(const std::string& json) {
     ecs_from_json_desc_t desc = {};
-    return ecs_world_from_json(world.c_ptr(), json.c_str(), &desc) != nullptr;
+    const char* end = ecs_world_from_json(world.c_ptr(), json.c_str(), &desc);
+    if (!end) return false;
+    while (*end && std::isspace(static_cast<unsigned char>(*end))) ++end;
+    return *end == '\0';
+  }
+
+  bool queryCreate(const std::string& identifier,
+                   const std::string& expression,
+                   int cacheKind) {
+    if (identifier.empty() || queries.contains(identifier)) return false;
+    if (cacheKind < EcsQueryCacheDefault ||
+        cacheKind > EcsQueryCacheNone) return false;
+
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Waddress-of-temporary"
+    ecs_query_t* query = ecs_query(world.c_ptr(), {
+      .terms = {},
+      .expr = expression.c_str(),
+      .cache_kind = static_cast<ecs_query_cache_kind_t>(cacheKind),
+    });
+#pragma clang diagnostic pop
+    if (query == nullptr) return false;
+
+    queries.emplace(identifier, query);
+    return true;
+  }
+
+  uintptr_t queryIter(const std::string& identifier) {
+    auto query = queries.find(identifier);
+    if (query == queries.end()) return 0;
+
+    auto it = std::make_unique<ecs_iter_t>(
+        ecs_query_iter(world.c_ptr(), query->second));
+    auto pointer = reinterpret_cast<uintptr_t>(it.get());
+    queryIterators.push_back(std::move(it));
+    return pointer;
+  }
+
+  int queryIterNext(uintptr_t pointer) {
+    if (queryIterators.empty() ||
+        reinterpret_cast<uintptr_t>(queryIterators.back().get()) != pointer ||
+        !queryIterators.back()->query) {
+      return -1;
+    }
+    return ecs_query_next(queryIterators.back().get()) ? 1 : 0;
+  }
+
+  bool queryIterFini(uintptr_t pointer) {
+    if (queryIterators.empty() ||
+        reinterpret_cast<uintptr_t>(queryIterators.back().get()) != pointer) {
+      return false;
+    }
+    auto& it = queryIterators.back();
+    if (it->query) ecs_iter_fini(it.get());
+    queryIterators.pop_back();
+    return true;
+  }
+
+  int queryTermField(const std::string& identifier, int termIndex) {
+    auto query = queries.find(identifier);
+    if (query == queries.end() || termIndex < 0 ||
+        termIndex >= query->second->term_count) return -1;
+    return query->second->terms[termIndex].field_index;
+  }
+
+  int queryIterCount(uintptr_t pointer) {
+    auto* it = activeIterator(pointer);
+    return it ? it->count : -1;
+  }
+
+  std::string queryIterGetEntityId(uintptr_t pointer, int row) {
+    auto* it = activeIterator(pointer);
+    if (!it || row < 0 || row >= it->count || !it->entities) return "";
+    return id(it->entities[row]);
+  }
+
+  std::string queryIterGetVar(uintptr_t pointer, const std::string& name) {
+    auto* it = activeIterator(pointer);
+    if (!it) return "";
+    const char* varName = name.c_str();
+    if (*varName == '$') ++varName;
+    int index = ecs_query_find_var(it->query, varName);
+    if (index < 0) return "";
+    auto value = ecs_iter_get_var(it, index);
+    return value == EcsWildcard ? "" : id(value);
+  }
+
+  std::string queryIterSource(uintptr_t pointer, int field, int row) {
+    auto* it = activeField(pointer, field, row);
+    if (!it) return "";
+    auto source = ecs_field_src(it, field);
+    if (!source && it->entities && row < it->count) source = it->entities[row];
+    return id(source);
+  }
+
+  std::string queryIterMatchedId(uintptr_t pointer, int field, int row) {
+    auto* it = activeField(pointer, field, row);
+    if (!it) return "";
+    auto value = ecs_field_id(it, field);
+    if (ecs_id_is_pair(value)) {
+      return id(ecs_pair_first(world.c_ptr(), value)) + "|" +
+          id(ecs_pair_second(world.c_ptr(), value));
+    }
+    return id(value);
+  }
+
+  int queryIterFieldIsSet(uintptr_t pointer, int field, int row) {
+    auto* it = activeField(pointer, field, row);
+    return it ? (ecs_field_is_set(it, field) ? 1 : 0) : -1;
+  }
+
+  std::string getQueryValueAsJson(uintptr_t pointer, int field, int row) {
+    auto* it = activeField(pointer, field, row);
+    if (!it || !ecs_field_is_set(it, field)) return "";
+    auto type = ecs_get_typeid(world.c_ptr(), ecs_field_id(it, field));
+    void* value = queryFieldValue(it, field, row);
+    if (!type || !value) return "";
+    if (stringComponents.contains(type)) {
+      return *static_cast<std::string*>(value);
+    }
+    char* json = ecs_ptr_to_json(world.c_ptr(), type, value);
+    if (!json) return "";
+    std::string result(json);
+    ecs_os_free(json);
+    return result;
+  }
+
+  bool setQueryValueFromJson(uintptr_t pointer, int field, int row,
+                             const std::string& json) {
+    auto* it = activeField(pointer, field, row);
+    if (!it || !ecs_field_is_set(it, field)) return false;
+    auto type = ecs_get_typeid(world.c_ptr(), ecs_field_id(it, field));
+    void* value = queryFieldValue(it, field, row);
+    if (!type || !value) return false;
+    if (stringComponents.contains(type)) {
+      *static_cast<std::string*>(value) = json;
+      return true;
+    }
+    return ecs_ptr_from_json(world.c_ptr(), type, value, json.c_str(), nullptr) != nullptr;
   }
 
   // `fn` is the address of a `bool(flecs::world&)` function in the same wasm
@@ -217,6 +428,37 @@ class World {
   }
 
  private:
+  static bool serializeComponent(const ecs_world_t* world, ecs_entity_t component) {
+    const auto marker = ecs_lookup_path_w_sep(
+        world, 0, "::wrapper::builtin::DontSerializeComponentValues", "::", "::", false);
+    const auto type = ecs_get_typeid(world, component);
+    return !type || !ecs_has_id(world, type, marker);
+  }
+
+  ecs_iter_t* activeIterator(uintptr_t pointer) {
+    if (queryIterators.empty() ||
+        reinterpret_cast<uintptr_t>(queryIterators.back().get()) != pointer) return nullptr;
+    auto* it = queryIterators.back().get();
+    return it->query && (it->flags & EcsIterIsValid) ? it : nullptr;
+  }
+
+  ecs_iter_t* activeField(uintptr_t pointer, int field, int row) {
+    auto* it = activeIterator(pointer);
+    if (!it || field < 0 || field >= it->field_count ||
+        row < 0 || (it->count ? row >= it->count : row != 0)) return nullptr;
+    return it;
+  }
+
+  void* queryFieldValue(ecs_iter_t* it, int field, int row) {
+    size_t size = ecs_field_size(it, field);
+    if (!size) return nullptr;
+    if (it->row_fields & (1ull << field)) {
+      return ecs_field_at_w_size(it, size, field, row);
+    }
+    auto* base = static_cast<char*>(ecs_field_w_size(it, size, field));
+    return base ? base + (ecs_field_is_self(it, field) ? row * size : 0) : nullptr;
+  }
+
   static std::string id(ecs_entity_t value) {
     return value ? "#" + std::to_string(value) : "";
   }
@@ -234,7 +476,7 @@ class World {
     if (value == "flecs.core.Disabled") return EcsDisabled;
     if (value == "flecs.core.Parent") return ecs_id(EcsParent);
     if (!value.empty() && value[0] == '#') return std::stoull(value.substr(1));
-    return world.lookup(value.c_str()).id();
+    return world.lookup(value.c_str(), ".", ".").id();
   }
   ecs_id_t resolveValue(const std::string& value) {
     if (isPair(value)) {
@@ -242,10 +484,6 @@ class World {
       return ecs_pair(resolveId(p[0]), resolveId(p[1]));
     }
     return resolveId(value);
-  }
-  bool hasData(ecs_entity_t value) {
-    auto info = ecs_get_type_info(world.c_ptr(), value);
-    return info && info->size != 0;
   }
   static std::string strings(const std::vector<std::string>& values) {
     std::string result = "[";
@@ -258,6 +496,11 @@ class World {
 
   flecs::world world;
   ecs_http_server_t* restServer;
+  ecs_entity_t definitionTag;
+  ecs_entity_t excludeTag;
+  std::unordered_map<std::string, ecs_query_t*> queries;
+  std::unordered_set<ecs_entity_t> stringComponents;
+  std::vector<std::unique_ptr<ecs_iter_t>> queryIterators;
 };
 
 }  // namespace
@@ -270,16 +513,21 @@ EMSCRIPTEN_BINDINGS(flecsjs) {
       .function("callNative", &World::callNative)
       .function("progress", &World::progress)
       .function("entity", &World::entity)
+      .function("tag", &World::tag)
       .function("lookup", &World::lookup)
       .function("component", &World::component)
+      .function("enterModule", &World::enterModule)
+      .function("leaveModule", &World::leaveModule)
       .function("pair", &World::pair)
       .function("name", &World::name)
       .function("same", &World::same)
       .function("pairHasData", &World::pairHasData)
+      .function("idHasData", &World::idHasData)
       .function("isPair", &World::isPairValue)
       .function("add", &World::add)
       .function("remove", &World::remove)
       .function("has", &World::has)
+      .function("owns", &World::owns)
       .function("set", &World::set)
       .function("get", &World::get)
       .function("alive", &World::alive)
@@ -294,5 +542,18 @@ EMSCRIPTEN_BINDINGS(flecsjs) {
       .function("targets", &World::targets)
       .function("type", &World::type)
       .function("toJson", &World::toJson)
-      .function("fromJson", &World::fromJson);
+      .function("fromJson", &World::fromJson)
+      .function("queryCreate", &World::queryCreate)
+      .function("queryIter", &World::queryIter)
+      .function("queryIterNext", &World::queryIterNext)
+      .function("queryIterFini", &World::queryIterFini)
+      .function("queryTermField", &World::queryTermField)
+      .function("queryIterCount", &World::queryIterCount)
+      .function("queryIterGetEntityId", &World::queryIterGetEntityId)
+      .function("queryIterGetVar", &World::queryIterGetVar)
+      .function("queryIterSource", &World::queryIterSource)
+      .function("queryIterMatchedId", &World::queryIterMatchedId)
+      .function("queryIterFieldIsSet", &World::queryIterFieldIsSet)
+      .function("getQueryValueAsJson", &World::getQueryValueAsJson)
+      .function("setQueryValueFromJson", &World::setQueryValueFromJson);
 }

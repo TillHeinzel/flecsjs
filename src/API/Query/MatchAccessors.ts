@@ -1,14 +1,8 @@
-import {
-  AnyIdObjectWithData,
-  AnyPairIdObject,
-  AnySingleId,
-  Entity,
-} from "../BasicTypes";
+import { AnyIdObjectWithData, Entity, Pair } from "../BasicTypes";
 
 type AccessorBase<T> = {
   getSource(): Entity;
-  getComponent(): AnySingleId | undefined;
-  getPair(): AnyPairIdObject | undefined;
+  getMatchedId(): Entity | Pair<Entity, Entity>;
 
   hasGet(): this is Readable<T>;
   hasSet(): this is Writeable<T>;

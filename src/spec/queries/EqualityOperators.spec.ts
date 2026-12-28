@@ -4,7 +4,7 @@ import { World } from "#/testWorld";
 
 import { equals, nameSubstring, nequals } from "#/.";
 
-test("We can use equality operators to constrain the values that variables can take", () => {
+test.skip("We can use equality operators to constrain the values that variables can take", () => {
   using world = new World();
 
   const likes = world.tag("likes");

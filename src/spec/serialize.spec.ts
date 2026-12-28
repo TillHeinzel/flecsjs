@@ -115,4 +115,81 @@ describe("Serializing", () => {
       true,
     );
   });
+
+  test("component exclusions cover pairs without suppressing their entities", () => {
+    const setup = (world: World) => {
+      const saved = world.component("saved", z.number());
+      const excluded = world.component("excluded", z.number());
+      const target = world.tag("target");
+      const relationship = world.tag("relationship");
+      excluded.add(world.builtin.DontSerializeComponentValues);
+      return { saved, excluded, target, relationship };
+    };
+
+    using source = new World();
+    const ids = setup(source);
+    source
+      .entity("first")
+      .set(ids.saved, 1)
+      .set(ids.excluded, 2)
+      .set([ids.excluded, ids.target], 3)
+      .set([ids.relationship, ids.excluded], 4);
+    source.entity("onlyExcluded").set(ids.excluded, 5);
+    const json = source.toJson();
+    const results: { name: string }[] = JSON.parse(json).results;
+    expect(results.map((result) => result.name)).not.toContain("saved");
+    expect(results.map((result) => result.name)).not.toContain("target");
+
+    using restored = new World();
+    restored.component("otherComponent", z.string());
+    restored.tag("otherTag");
+    const loaded = setup(restored);
+    restored.fromJson(json);
+    const first = restored.lookupEntity("first")!;
+    expect(first.get(loaded.saved)).toBe(1);
+    expect(first.has(loaded.excluded)).toBe(false);
+    expect(first.has([loaded.excluded, loaded.target])).toBe(false);
+    expect(first.has([loaded.relationship, loaded.excluded])).toBe(false);
+    expect(restored.lookupEntity("onlyExcluded")).toBeDefined();
+    expect(restored.lookupEntity("onlyExcluded")!.has(loaded.excluded)).toBe(
+      false,
+    );
+
+    ids.excluded.remove(source.builtin.DontSerializeComponentValues);
+    using included = new World();
+    const includedIds = setup(included);
+    included.fromJson(source.toJson());
+    expect(included.lookupEntity("first")!.get(includedIds.excluded)).toBe(2);
+    expect(
+      included
+        .lookupEntity("first")!
+        .get([includedIds.excluded, includedIds.target]),
+    ).toBe(3);
+  });
+
+  test("round-trips unnamed entities referenced by relationships", () => {
+    using source = new World();
+    const relation = source.tag("relation");
+    const value = source.component("value", z.number());
+    const target = source.entity().set(value, 42);
+    source.entity("holder").add([relation, target]);
+    source.entity("family.child").set(value, 13);
+
+    using restored = new World();
+    restored.tag("extra");
+    const restoredRelation = restored.tag("relation");
+    const restoredValue = restored.component("value", z.number());
+    restored.fromJson(source.toJson());
+    const restoredTarget = restored
+      .lookupEntity("holder")!
+      .getTarget(restoredRelation);
+    expect(restoredTarget).toBeDefined();
+    expect(restoredTarget!.get(restoredValue)).toBe(42);
+    expect(restored.lookupEntity("family.child")!.get(restoredValue)).toBe(13);
+  });
+
+  test("invalid serialized worlds fail explicitly", () => {
+    using world = new World();
+    expect(() => world.fromJson("{")).toThrow("Unable to deserialize world");
+  });
 });

@@ -23,11 +23,27 @@ class EntityBase {
   set<T>(id: AnyTypedIdWithExternals<T>, newVal: T): this;
   // set(id: AnyUntypedIdWithExternals, newVal: unknown): this;
   set(id: AnyIdWithExternals, newVal: unknown): this {
+    const ref = idRef(id);
+    if (!this.backend.idHasData(ref)) {
+      const name = this.backend.name(ref) || ref;
+      throw new Error(`"${name}" has no data to be set`);
+    }
+    const schema = schemaOf(id);
+    if (schema) validateComponentData(schema, newVal);
+    return this.writeValue(id, newVal);
+  }
+
+  private writeValue(id: AnyIdWithExternals, newVal: unknown): this {
     const value =
       newVal instanceof Entity
         ? JSON.stringify({ __entity: newVal.entityId })
         : JSON.stringify(newVal);
-    this.backend.set(this.entityId, idRef(id), value);
+    if (value === undefined) {
+      throw new Error("Component data is not JSON-serializable");
+    }
+    if (!this.backend.set(this.entityId, idRef(id), value)) {
+      throw new Error("Unable to set component data");
+    }
     return this;
   }
 
@@ -41,6 +57,11 @@ class EntityBase {
   }
 
   add(t: AnyIdWithExternals): this {
+    const schema = schemaOf(t);
+    if (schema) {
+      if (this.backend.owns(this.entityId, idRef(t))) return this;
+      return this.writeValue(t, validateComponentData(schema, undefined));
+    }
     this.backend.add(this.entityId, idRef(t));
     return this;
   }
@@ -101,7 +122,7 @@ class EntityBase {
 
   childOf(parent: Entity | AnyComponent): this {
     return this.add([
-      new Entity("flecs.core.ChildOf", this.backend),
+      new Entity(".flecs.core.ChildOf", this.backend),
       parent,
     ] as AnyIdWithExternals);
   }
@@ -121,7 +142,7 @@ class EntityBase {
   }
 
   lookup(subPath: string): Entity | undefined {
-    const id = this.backend.lookup(`${this.getPath()}::${subPath}`);
+    const id = this.backend.lookup(`.${this.getPath()}.${subPath}`);
     return id ? new Entity(id, this.backend) : undefined;
   }
 
@@ -162,10 +183,18 @@ class EntityBase {
   ): Component<z.infer<Schema>> {
     return new Component(this.entityId, this.backend, schema);
   }
+
+  asPair(): undefined {
+    return undefined;
+  }
 }
 
 export class Entity extends EntityBase {
   entityBrand_: undefined = undefined;
+
+  asEntity(): Entity {
+    return this;
+  }
 }
 
 // oxlint-disable-next-line no-unused-vars
@@ -177,6 +206,14 @@ export class Component<T> extends EntityBase {
   constructor(entityId: string, backend: BackendWorld, schema: z.ZodType) {
     super(entityId, backend);
     this.schema = schema;
+  }
+
+  asEntity(): Entity {
+    return new Entity(this.entityId, this.backend);
+  }
+
+  hasData(): boolean {
+    return true;
   }
 }
 
@@ -192,13 +229,30 @@ export function isComponent(x: unknown): x is Component<unknown> {
 
 function schemaOf(value: AnyIdWithExternals): z.ZodType | undefined {
   if (value instanceof Component) return value.schema;
-  if (value instanceof Pair) {
-    if (value.first() instanceof Component)
-      return (value.first() as Component<unknown>).schema;
-    if (value.second() instanceof Component)
-      return (value.second() as Component<unknown>).schema;
+  const parts =
+    value instanceof Pair
+      ? [value.first(), value.second()]
+      : Array.isArray(value)
+        ? value
+        : undefined;
+  if (parts) {
+    const component =
+      parts[0] instanceof Component
+        ? parts[0]
+        : parts[1] instanceof Component
+          ? parts[1]
+          : undefined;
+    if (component?.backend.pairHasData(idRef(value))) return component.schema;
   }
   return undefined;
+}
+
+function validateComponentData(schema: z.ZodType, value: unknown): unknown {
+  const result = schema.safeParse(value);
+  if (!result.success) {
+    throw new Error("Invalid component data", { cause: result.error });
+  }
+  return result.data;
 }
 
 function idRef(value: AnyIdWithExternals | AnyIndexWithExternals): string {

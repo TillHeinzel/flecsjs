@@ -1,8 +1,12 @@
 import * as Tup from "#/Utility/Tuples";
-import { Entity } from "../BasicTypes";
+import type { BackendWorld } from "../../Backend/NativeWorldWrapper";
+import { Entity, Pair } from "../BasicTypes";
+import type { AnyIdObjectWithData } from "../BasicTypes/types";
+import { serializeTerm } from "../QueryTerms/serialize";
 
 import {
   AccessType,
+  FieldAccessType,
   NoAccess,
   ReadOnly,
   ReadWrite,
@@ -59,6 +63,7 @@ export type Field<T, A extends AccessType, S extends SourceType> = {
     datatypePlaceholder: DatatypePlaceholder<T>;
     _getAccessorType: () => A;
     _getSourceType: () => S;
+    serialize: () => string;
   };
 };
 
@@ -77,6 +82,7 @@ export type Filter<S extends SourceType> = {
   _getFilter(): {
     _getAccessorType: () => "FilterOnly";
     _getSourceType: () => S;
+    serialize: () => string;
   };
 };
 
@@ -105,17 +111,15 @@ type TermAccessors<Ts extends readonly AnyTerm[]> = {
 };
 
 export type TermAccessor<T extends AnyTerm> =
-  T extends Field<unknown, "FilterOnly", SourceType>
-    ? undefined
-    : T extends Field<infer Type, "ReadWrite", SourceType>
-      ? ReadWrite<Type>
-      : T extends Field<infer Type, "ReadOnly", SourceType>
-        ? ReadOnly<Type>
-        : T extends Field<infer Type, "WriteOnly", SourceType>
-          ? WriteOnly<Type>
-          : T extends Field<infer Type, "NoAccess", SourceType>
-            ? NoAccess<Type>
-            : never;
+  T extends Field<infer Type, "ReadWrite", SourceType>
+    ? ReadWrite<Type>
+    : T extends Field<infer Type, "ReadOnly", SourceType>
+      ? ReadOnly<Type>
+      : T extends Field<infer Type, "WriteOnly", SourceType>
+        ? WriteOnly<Type>
+        : T extends Field<infer Type, "NoAccess", SourceType>
+          ? NoAccess<Type>
+          : never;
 
 export type QueryBase<Ts extends unknown[], Extension> = {
   each(callback: (...ts: Ts) => void): void;
@@ -149,3 +153,336 @@ export type QueryMatch<Ts extends unknown[]> = {
 
   getVariable(varName: string): Entity | undefined;
 };
+
+let nextQueryIdentifier = 0;
+
+export type QueryCacheKind = "default" | "auto" | "all" | "none";
+
+export function makeQuery<Ts extends AnyTerm[]>(
+  backend: BackendWorld,
+  cacheKind: QueryCacheKind,
+  terms: Ts,
+): QueryType<Ts> {
+  const identifier = `query-${nextQueryIdentifier++}`;
+  const serializedTerms = terms.map((term) => serializeTerm(term));
+  const expression = serializedTerms.join(", ");
+  if (
+    !backend.queryCreate(identifier, expression, cacheKindToNative(cacheKind))
+  ) {
+    throw new Error(`Unable to create query: ${expression}`);
+  }
+
+  const fields: { accessType: FieldAccessType; colId: number }[] = [];
+  let termIndex = 0;
+  for (const [index, term] of terms.entries()) {
+    if (isField(term)) {
+      const accessType = term._getField()._getAccessorType();
+      if (accessType !== "FilterOnly") {
+        const colId = backend.queryTermField(identifier, termIndex);
+        if (colId < 0) {
+          throw new Error(`Unable to resolve query field ${termIndex}`);
+        }
+        fields.push({ accessType, colId });
+      }
+    }
+    termIndex += countNativeTerms(serializedTerms[index]);
+  }
+
+  const buildAccessors = (
+    backendIterator: number,
+    rowIndex: number,
+    assertCurrent: () => void,
+  ) => {
+    return fields.map(
+      ({ accessType, colId }) =>
+        new runtimeAccessor(
+          accessType,
+          colId,
+          backend,
+          backendIterator,
+          rowIndex,
+          assertCurrent,
+        ),
+    );
+  };
+
+  return new RuntimeQuery(backend, buildAccessors, identifier) as unknown as QueryType<Ts>;
+}
+
+function countNativeTerms(expression: string): number {
+  let count = 1;
+  let parentheses = 0;
+  let quoted = false;
+  let escaped = false;
+  for (let i = 0; i < expression.length; i++) {
+    const character = expression[i];
+    if (quoted) {
+      if (escaped) escaped = false;
+      else if (character === "\\") escaped = true;
+      else if (character === '"') quoted = false;
+    } else if (character === '"') quoted = true;
+    else if (character === "(") parentheses++;
+    else if (character === ")") parentheses--;
+    else if (parentheses === 0) {
+      if (character === "," || character === "{" || character === "}") count++;
+      else if (character === "|" && expression[i + 1] === "|") {
+        count++;
+        i++;
+      }
+    }
+  }
+  return count;
+}
+
+function cacheKindToNative(cacheKind: QueryCacheKind): number {
+  switch (cacheKind) {
+    case "default":
+      return 0;
+    case "auto":
+      return 1;
+    case "all":
+      return 2;
+    case "none":
+      return 3;
+  }
+}
+
+class RuntimeQuery {
+  constructor(
+    private readonly backend: BackendWorld,
+    private buildAccessors: (
+      backendIterator: number,
+      rowIndex: number,
+      assertCurrent: () => void,
+    ) => runtimeAccessor[],
+    readonly identifier: string,
+  ) {}
+
+  each(callback: (...fields: unknown[]) => void): void {
+    this.run((tables) => {
+      for (const table of tables) {
+        for (const match of table) callback(...match.fields);
+      }
+    });
+  }
+
+  eachWithEntity(
+    callback: (entity: Entity, ...fields: unknown[]) => void,
+  ): void {
+    this.run((tables) => {
+      for (const table of tables) {
+        for (const match of table) callback(match.entity(), ...match.fields);
+      }
+    });
+  }
+
+  run(callback: (tables: QueryIterator<unknown[]>) => void): void {
+    const pointer = this.backend.queryIter(this.identifier);
+    if (!pointer) {
+      throw new Error(`Unable to create iterator for query ${this.identifier}`);
+    }
+    const state = { pointer, generation: 0 };
+    const iterator = runtimeQueryIterator(
+      this.backend,
+      this.buildAccessors,
+      state,
+    );
+    try {
+      callback(iterator);
+    } finally {
+      state.pointer = 0;
+      if (!this.backend.queryIterFini(pointer)) {
+        // oxlint-disable-next-line no-unsafe-finally
+        throw new Error(
+          `Unable to release iterator for query ${this.identifier}`,
+        );
+      }
+    }
+  }
+
+  setVariable(name: string, value: Entity): never {
+    throw new Error("Query variables are not implemented");
+  }
+}
+
+type QueryIteratorState = {
+  pointer: number;
+  generation: number;
+};
+
+function* runtimeQueryIterator(
+  backend: BackendWorld,
+  buildAccessors: (
+    backendIterator: number,
+    rowIndex: number,
+    assertCurrent: () => void,
+  ) => runtimeAccessor[],
+  state: QueryIteratorState,
+): QueryIterator<unknown[]> {
+  while (true) {
+    if (!state.pointer) throw new Error("Query iterator has been released");
+    const generation = ++state.generation;
+    const result = backend.queryIterNext(state.pointer);
+    if (result < 0) throw new Error("Unable to advance query iterator");
+    if (result === 0) return;
+    yield runtimeTableIterator(backend, buildAccessors, state, generation);
+  }
+}
+
+function* runtimeTableIterator(
+  backend: BackendWorld,
+  buildAccessors: (
+    backendIterator: number,
+    rowIndex: number,
+    assertCurrent: () => void,
+  ) => runtimeAccessor[],
+  state: QueryIteratorState,
+  generation: number,
+): TableIterator<unknown[]> {
+  const assertCurrent = () => {
+    if (!state.pointer || state.generation !== generation) {
+      throw new Error("Query table is no longer active");
+    }
+  };
+  assertCurrent();
+
+  const rowCount = backend.queryIterCount(state.pointer);
+  if (rowCount < 0) throw new Error("Unable to read query iterator count");
+
+  for (let rowIndex = 0; rowIndex < Math.max(rowCount, 1); ++rowIndex) {
+    assertCurrent();
+    yield new runtimeQueryMatch(
+      backend,
+      state.pointer,
+      rowIndex,
+      buildAccessors,
+      assertCurrent,
+    );
+  }
+  return;
+}
+
+class runtimeQueryMatch implements QueryMatch<runtimeAccessor[]> {
+  constructor(
+    private backend: BackendWorld,
+    private backendIterator: number,
+    private rowIndex: number,
+    buildAccessors: (
+      backendIterator: number,
+      rowIndex: number,
+      assertCurrent: () => void,
+    ) => runtimeAccessor[],
+    private assertCurrent: () => void,
+  ) {
+    this.fields = buildAccessors(backendIterator, rowIndex, assertCurrent);
+  }
+
+  fields: runtimeAccessor[];
+
+  entity(): Entity {
+    this.assertCurrent();
+    const entityId = this.backend.queryIterGetEntityId(
+      this.backendIterator,
+      this.rowIndex,
+    );
+
+    if (!entityId) throw new Error("Unable to read query entity");
+    return new Entity(entityId, this.backend);
+  }
+
+  getVariable(varName: string): Entity | undefined {
+    this.assertCurrent();
+    const varId = this.backend.queryIterGetVar(this.backendIterator, varName);
+    if (!varId) return undefined;
+
+    return new Entity(varId, this.backend);
+  }
+}
+
+class runtimeAccessor {
+  constructor(
+    private accessType: FieldAccessType,
+    private colId: number,
+    private backend: BackendWorld,
+    private backendIterator: number,
+    private rowId: number,
+    private assertCurrent: () => void,
+  ) {}
+
+  getSource(): Entity {
+    this.assertCurrent();
+    const sourceId = this.backend.queryIterSource(
+      this.backendIterator,
+      this.colId,
+      this.rowId,
+    );
+    if (!sourceId) throw new Error("Unable to read query field source");
+    return new Entity(sourceId, this.backend);
+  }
+
+  getMatchedId(): Entity | Pair<Entity, Entity> {
+    this.assertCurrent();
+    const matched = this.backend.queryIterMatchedId(
+      this.backendIterator,
+      this.colId,
+      this.rowId,
+    );
+    if (!matched) throw new Error("Unable to read matched query field ID");
+    const parts = matched.split("|");
+    if (parts.length === 2) {
+      return new Pair(
+        new Entity(parts[0], this.backend),
+        new Entity(parts[1], this.backend),
+      );
+    }
+    return new Entity(matched, this.backend);
+  }
+
+  isSameAs<T>(value: AnyIdObjectWithData<T>): boolean {
+    return this.getMatchedId().isSameAs(value);
+  }
+
+  hasGet() {
+    return this.accessType === "ReadOnly" || this.accessType === "ReadWrite";
+  }
+  hasSet() {
+    return this.accessType === "ReadWrite" || this.accessType === "WriteOnly";
+  }
+
+  type(): FieldAccessType {
+    return this.accessType;
+  }
+
+  get(): unknown {
+    this.assertCurrent();
+    const isSet = this.backend.queryIterFieldIsSet(
+      this.backendIterator,
+      this.colId,
+      this.rowId,
+    );
+    if (isSet < 0) throw new Error("Unable to read query field state");
+    if (!isSet) return undefined;
+    const backendValue = this.backend.getQueryValueAsJson(
+      this.backendIterator,
+      this.colId,
+      this.rowId,
+    );
+
+    if (!backendValue) throw new Error("Unable to read query field value");
+    return JSON.parse(backendValue);
+  }
+
+  set(t: unknown): void {
+    this.assertCurrent();
+    if (
+      !this.backend.setQueryValueFromJson(
+        this.backendIterator,
+        this.colId,
+        this.rowId,
+        JSON.stringify(t),
+      )
+    ) {
+      throw new Error("Unable to write query field value");
+    }
+  }
+}

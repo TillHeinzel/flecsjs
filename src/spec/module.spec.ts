@@ -50,3 +50,49 @@ test("childof hierarchy", () => {
   const movementAgain = world.importModule(movementModule);
   expect(movement).toBe(movementAgain);
 });
+
+test("module scopes are isolated and restored after nested imports or errors", () => {
+  using world = new World();
+  const inner = {
+    name: "inner",
+    register: (world: World) => world.component("value", z.number()),
+  };
+  const outer = {
+    name: "outer",
+    register(world: World) {
+      const before = world.component("value", z.number());
+      const nested = world.importModule(inner);
+      const after = world.component("after", z.number());
+      return { before, nested, after };
+    },
+  };
+
+  const result = world.importModule(outer);
+  expect(result.before.getPath()).toBe("outer.value");
+  expect(result.nested.getPath()).toBe("inner.value");
+  expect(result.after.getPath()).toBe("outer.after");
+  expect(world.component("value", z.number()).getPath()).toBe("value");
+  expect(world.importModule(inner)).toBe(result.nested);
+  const scoped = world.importModule({
+    name: "game.physics",
+    register: (world: World) => world.component("speed", z.number()),
+  });
+  expect(scoped.getPath()).toBe("game.physics.speed");
+
+  expect(() =>
+    world.importModule({
+      name: "broken",
+      register(world: World) {
+        world.component("retry", z.number());
+        throw new Error("registration failed");
+      },
+    }),
+  ).toThrow("registration failed");
+  expect(world.component("afterError", z.number()).getPath()).toBe("afterError");
+  expect(
+    world.importModule({
+      name: "broken",
+      register: (world: World) => world.component("retry", z.number()),
+    }).getPath(),
+  ).toBe("broken.retry");
+});
