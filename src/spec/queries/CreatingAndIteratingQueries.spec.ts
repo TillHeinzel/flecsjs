@@ -166,18 +166,22 @@ describe("Creating and iterating queries", () => {
       .set(position, 4)
       .set(velocity, 5);
 
-    world.query(filter(first), position, filter(second), velocity).run((tables) => {
-      for (const table of tables) {
-        for (const match of table) {
-          expect(match.fields).toHaveLength(2);
-          expect(match.fields[0].getSource().isSameAs(match.entity())).toBe(true);
-          expect(
-            match.fields[1].getMatchedId().asEntity()!.isSameAs(velocity),
-          ).toBe(true);
-          match.fields[0].set(match.fields[0].get() + match.fields[1].get());
+    world
+      .query(filter(first), position, filter(second), velocity)
+      .run((tables) => {
+        for (const table of tables) {
+          for (const match of table) {
+            expect(match.fields).toHaveLength(2);
+            expect(match.fields[0].getSource().isSameAs(match.entity())).toBe(
+              true,
+            );
+            expect(
+              match.fields[1].getMatchedId().asEntity()!.isSameAs(velocity),
+            ).toBe(true);
+            match.fields[0].set(match.fields[0].get() + match.fields[1].get());
+          }
         }
-      }
-    });
+      });
 
     expect(bob.get(position)).toBe(5);
     expect(alice.get(position)).toBe(9);
@@ -196,9 +200,9 @@ describe("Creating and iterating queries", () => {
         for (const match of table) {
           matches++;
           expect(match.getVariable("$food")?.isSameAs(apples)).toBe(true);
-          expect(
-            match.fields[0].getMatchedId().asPair()!.isSameAs(pair),
-          ).toBe(true);
+          expect(match.fields[0].getMatchedId().asPair()!.isSameAs(pair)).toBe(
+            true,
+          );
           expect(match.fields[0].get()).toBe(4);
         }
       }
@@ -215,15 +219,17 @@ describe("Creating and iterating queries", () => {
     world.entity("bob").add(first).set(position, 4);
     let matches = 0;
 
-    world.query(or(first, second), position, optional(velocity)).run((tables) => {
-      for (const table of tables) {
-        for (const match of table) {
-          matches++;
-          expect(match.fields[0].get()).toBe(4);
-          expect(match.fields[1].get()).toBeUndefined();
+    world
+      .query(or(first, second), position, optional(velocity))
+      .run((tables) => {
+        for (const table of tables) {
+          for (const match of table) {
+            matches++;
+            expect(match.fields[0].get()).toBe(4);
+            expect(match.fields[1].get()).toBeUndefined();
+          }
         }
-      }
-    });
+      });
     expect(matches).toBe(1);
   });
 
@@ -248,7 +254,7 @@ describe("Creating and iterating queries", () => {
     expect(readAfterRun).toThrow("Query table is no longer active");
   });
 
-  test.skip("We can NOT add or remove components during query iteration (can be worked around with deferred operations)", () => {
+  test("We can NOT add or remove components during query iteration (can be worked around with deferred operations)", () => {
     using world = new World();
 
     const position = world.component(
@@ -271,7 +277,7 @@ describe("Creating and iterating queries", () => {
     expect(bob.has(position)).toBe(true);
   });
 
-  test.skip("We can add/remove in queries by staging the operations and only applying them after the query is finished", () => {
+  test("We can add/remove in queries by staging the operations and only applying them after the query is finished", () => {
     using world = new World();
 
     const position = world.component(

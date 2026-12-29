@@ -50,3 +50,16 @@ export function getTypedSource(s: TermSourceIn) {
 }
 
 export type TraversalFlag = "self" | "up" | "cascade" | "desc";
+
+export function withTraversal<A, S extends SourceType>(
+  data: BasicTermHolder<A, S>,
+  flag: TraversalFlag,
+  relationship?: Entity | AnyComponent,
+): BasicTermHolder<A, "traversal"> {
+  return {
+    ...data,
+    sourceType: "traversal",
+    traversalFlags: [...data.traversalFlags, flag],
+    traversalRelationship: relationship ?? data.traversalRelationship,
+  };
+}

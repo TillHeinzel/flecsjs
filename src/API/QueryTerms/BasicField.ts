@@ -1,6 +1,6 @@
 import { AnyComponent, Entity, TermSourceIn } from "../BasicTypes";
 import { AccessType, DatatypePlaceholder, Field, SourceType } from "../Query";
-import { BasicTermHolder, getTypedSource } from "./BasicTermHolder";
+import { BasicTermHolder, getTypedSource, withTraversal } from "./BasicTermHolder";
 import { serializeBasicTerm } from "./serialize";
 
 export type BasicFieldAccessType = AccessType | "DefaultAccess";
@@ -53,15 +53,15 @@ export class BasicField<
   }
 
   self(): BasicField<T, A, "traversal"> {
-    throw new Error("not implemented");
+    return new BasicField(withTraversal(this.data, "self"));
   }
 
   up(relationship?: Entity | AnyComponent): BasicField<T, A, "traversal"> {
-    throw new Error("not implemented");
+    return new BasicField(withTraversal(this.data, "up", relationship));
   }
 
   cascade(): BasicField<T, A, "traversal"> {
-    throw new Error("not implemented");
+    return new BasicField(withTraversal(this.data, "cascade"));
   }
 
   parentsBeforeChildren(): BasicField<T, A, "traversal"> {
@@ -69,7 +69,7 @@ export class BasicField<
   }
 
   desc(): BasicField<T, A, "traversal"> {
-    throw new Error("not implemented");
+    return new BasicField(withTraversal(this.data, "desc"));
   }
 
   childrenBeforeParents(): BasicField<T, A, "traversal"> {

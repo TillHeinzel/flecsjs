@@ -97,7 +97,11 @@ type GetSingleSourceType<T extends OneOfInput> =
   T extends Field<unknown, AccessType, infer S> ? S : never;
 
 function getSourceType<Ts extends OneOfInput[]>(ts: Ts): GetSourceType<Ts> {
-  throw new Error("not implemented");
+  const sourceTypes = ts.map((t) => t._getField()._getSourceType());
+  const [first] = sourceTypes;
+  return (
+    sourceTypes.every((s) => s === first) ? first : "mixed"
+  ) as GetSourceType<Ts>;
 }
 
 function checkAllSameAccessType(ts: OneOfInput[]) {

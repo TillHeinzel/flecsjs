@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import { World } from "#/testWorld";
 
-test.skip("We can match components that are inherited from other components", () => {
+test("We can match components that are inherited from other components", () => {
   using world = new World();
 
   const unit = world.tag("unit");

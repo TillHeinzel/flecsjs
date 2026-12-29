@@ -5,7 +5,7 @@ import { World } from "#/testWorld";
 import { z } from "zod";
 
 describe("Queries with wildcards", () => {
-  test.skip(`Querying for wildcard-pairs works similarly to querying without wildcard: if we know that there is data and what
+  test(`Querying for wildcard-pairs works similarly to querying without wildcard: if we know that there is data and what
     type the data is, the term is treated like a field, otherwise it's treated as a 
     filter unless otherwise specified by user.`, () => {
     using world = new World();

@@ -88,16 +88,16 @@ function pairParts(value: unknown): [string, string] | undefined {
   return undefined;
 }
 
+// The relationship follows the complete list of flags, e.g. `up|cascade ChildOf`.
 function serializeTraversal<A, S extends SourceType>(
   data: BasicTermHolder<A, S>,
 ): string[] {
-  return data.traversalFlags.map((flag) =>
-    flag === "self"
-      ? "self"
-      : flag === "up"
-        ? `up${data.traversalRelationship ? ` ${serializeReference(data.traversalRelationship)}` : ""}`
-        : flag,
-  );
+  const flags: string[] = [...data.traversalFlags];
+  if (data.traversalRelationship && flags.length) {
+    flags[flags.length - 1] +=
+      ` ${serializeReference(data.traversalRelationship)}`;
+  }
+  return flags;
 }
 
 function serializeAccess(accessor: unknown): string {

@@ -1,7 +1,7 @@
 import { AnyComponent, Entity, TermSourceIn } from "../BasicTypes";
 import { DatatypePlaceholder, Field, SourceType } from "../Query";
 import { AccessType } from "../Query/MatchAccessors";
-import { BasicTermHolder, getTypedSource } from "./BasicTermHolder";
+import { BasicTermHolder, getTypedSource, withTraversal } from "./BasicTermHolder";
 import { serializeBasicTerm } from "./serialize";
 
 export type OptionalAccessTypes =
@@ -57,15 +57,15 @@ export class OptionalTerm<
   }
 
   self(): OptionalTerm<T, A, "traversal"> {
-    throw new Error("not implemented");
+    return new OptionalTerm(withTraversal(this.data, "self"));
   }
 
   up(relationship?: Entity | AnyComponent): OptionalTerm<T, A, "traversal"> {
-    throw new Error("not implemented");
+    return new OptionalTerm(withTraversal(this.data, "up", relationship));
   }
 
   cascade(): OptionalTerm<T, A, "traversal"> {
-    throw new Error("not implemented");
+    return new OptionalTerm(withTraversal(this.data, "cascade"));
   }
 
   parentsBeforeChildren(): OptionalTerm<T, A, "traversal"> {
@@ -73,7 +73,7 @@ export class OptionalTerm<
   }
 
   desc(): OptionalTerm<T, A, "traversal"> {
-    throw new Error("not implemented");
+    return new OptionalTerm(withTraversal(this.data, "desc"));
   }
 
   childrenBeforeParents(): OptionalTerm<T, A, "traversal"> {

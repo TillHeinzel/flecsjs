@@ -70,7 +70,7 @@ describe("AndFrom OrFrom and NotFrom operators", () => {
     expect(nonMatchedEntity.get(matched)).toBe(false);
   });
 
-  test.skip("NotFrom operator", () => {
+  test("NotFrom operator", () => {
     using world = new World();
 
     const position = world.component("position", z.number());

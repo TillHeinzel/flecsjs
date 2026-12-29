@@ -46,7 +46,7 @@ describe("Advanced Fields", () => {
     expect(withoutCaffeine.get(velocity)).toEqual(5);
   });
 
-  test.skip(`We can use the oneOf operator to create multi-option fields`, () => {
+  test(`We can use the oneOf operator to create multi-option fields`, () => {
     using world = new World();
     const collects = world.component("collects", z.number());
     const putsIn = world.tag();
@@ -91,8 +91,9 @@ describe("Advanced Fields", () => {
       }
     });
     expect(alice.get([putsIn, basket])!.val).toEqual(5);
-    expect(bob.get([putsIn, bucket])).toEqual(6 + 14);
-    // the two-store bug still happens
+
+    // only one of these is matched
+    expect(bob.get([putsIn, bucket])).toEqual(0);
     expect(bob.get([putsIn, basket])).toEqual({ val: 6 + 14 });
     // clive does not get matched, so he ends up not eating any apples!
     expect(lost).toBe(0);

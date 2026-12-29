@@ -4,17 +4,17 @@ import { World } from "#/testWorld";
 
 import { equals, nameSubstring, nequals } from "#/.";
 
-test.skip("We can use equality operators to constrain the values that variables can take", () => {
+test("We can use equality operators to constrain the values that variables can take", () => {
   using world = new World();
 
   const likes = world.tag("likes");
   const eats = world.tag("eats");
 
   const apples = world.entity("apples");
-  const crabapples = world.entity("crabapples");
+  const oranges = world.entity("oranges");
 
   world.entity("Alice").add([likes, apples]).add([eats, apples]);
-  world.entity("Bob").add([likes, crabapples]).add([eats, crabapples]);
+  world.entity("Bob").add([likes, oranges]).add([eats, oranges]);
 
   // We can use the equals operator to constrain the value of a variable to a particular entity or name. If the name does not exist at runtime, it will just quietly not match anything.
   {
@@ -40,7 +40,7 @@ test.skip("We can use equality operators to constrain the values that variables 
     const query = world.query(
       [likes, "$a"],
       [eats, "$b"],
-      nequals("$a", crabapples),
+      nequals("$a", oranges),
     );
 
     const matches = [] as string[];

@@ -95,9 +95,11 @@ class World {
     return e ? id(e.id()) : "";
   }
 
-  std::string component(const std::string& name) {
+  std::string component(const std::string& name, const std::string& defaultJson) {
     registerStringComponent(name);
-    return id(world.lookup(name.c_str(), ".", ".").id());
+    auto component = world.lookup(name.c_str(), ".", ".").id();
+    componentDefaults[component] = defaultJson;
+    return id(component);
   }
 
   std::string enterModule(const std::string& name) {
@@ -180,8 +182,11 @@ class World {
     return true;
   }
   std::string get(const std::string& entityValue, const std::string& value) {
-    auto ptr = ecs_get_id(world.c_ptr(), resolveId(entityValue), resolveValue(value));
-    return ptr ? *static_cast<const std::string*>(ptr) : "";
+    auto component = resolveValue(value);
+    auto ptr = ecs_get_id(world.c_ptr(), resolveId(entityValue), component);
+    if (!ptr) return "";
+    return stringValue(ecs_get_typeid(world.c_ptr(), component),
+                       *static_cast<const std::string*>(ptr));
   }
   bool alive(const std::string& value) {
     return ecs_is_alive(world.c_ptr(), resolveId(value));
@@ -318,6 +323,23 @@ class World {
     return pointer;
   }
 
+  // Only valid before the first queryIterNext of the iterator.
+  bool queryIterSetVar(uintptr_t pointer, const std::string& name,
+                       const std::string& entityValue) {
+    if (queryIterators.empty() ||
+        reinterpret_cast<uintptr_t>(queryIterators.back().get()) != pointer) {
+      return false;
+    }
+    auto* it = queryIterators.back().get();
+    const char* varName = name.c_str();
+    if (*varName == '$') ++varName;
+    int index = ecs_query_find_var(it->query, varName);
+    auto entity = resolveId(entityValue);
+    if (index < 0 || !entity || !ecs_is_alive(world.c_ptr(), entity)) return false;
+    ecs_iter_set_var(it, index, entity);
+    return true;
+  }
+
   int queryIterNext(uintptr_t pointer) {
     if (queryIterators.empty() ||
         reinterpret_cast<uintptr_t>(queryIterators.back().get()) != pointer ||
@@ -398,7 +420,7 @@ class World {
     void* value = queryFieldValue(it, field, row);
     if (!type || !value) return "";
     if (stringComponents.contains(type)) {
-      return *static_cast<std::string*>(value);
+      return stringValue(type, *static_cast<std::string*>(value));
     }
     char* json = ecs_ptr_to_json(world.c_ptr(), type, value);
     if (!json) return "";
@@ -451,12 +473,27 @@ class World {
 
   void* queryFieldValue(ecs_iter_t* it, int field, int row) {
     size_t size = ecs_field_size(it, field);
-    if (!size) return nullptr;
+    if (!size) {
+      // The field has no static type (e.g. a variable or wildcard matched the
+      // component), so look up the value of the matched id on the source.
+      auto source = ecs_field_src(it, field);
+      if (!source && it->entities && row < it->count) source = it->entities[row];
+      return source
+          ? ecs_get_mut_id(world.c_ptr(), source, ecs_field_id(it, field))
+          : nullptr;
+    }
     if (it->row_fields & (1ull << field)) {
       return ecs_field_at_w_size(it, size, field, row);
     }
     auto* base = static_cast<char*>(ecs_field_w_size(it, size, field));
     return base ? base + (ecs_field_is_self(it, field) ? row * size : 0) : nullptr;
+  }
+
+  // Components added without a value (e.g. through `With`) hold an empty string.
+  std::string stringValue(ecs_entity_t component, const std::string& value) {
+    if (!value.empty()) return value;
+    auto fallback = componentDefaults.find(component);
+    return fallback == componentDefaults.end() ? "" : fallback->second;
   }
 
   static std::string id(ecs_entity_t value) {
@@ -500,6 +537,7 @@ class World {
   ecs_entity_t excludeTag;
   std::unordered_map<std::string, ecs_query_t*> queries;
   std::unordered_set<ecs_entity_t> stringComponents;
+  std::unordered_map<ecs_entity_t, std::string> componentDefaults;
   std::vector<std::unique_ptr<ecs_iter_t>> queryIterators;
 };
 
@@ -545,6 +583,7 @@ EMSCRIPTEN_BINDINGS(flecsjs) {
       .function("fromJson", &World::fromJson)
       .function("queryCreate", &World::queryCreate)
       .function("queryIter", &World::queryIter)
+      .function("queryIterSetVar", &World::queryIterSetVar)
       .function("queryIterNext", &World::queryIterNext)
       .function("queryIterFini", &World::queryIterFini)
       .function("queryTermField", &World::queryTermField)

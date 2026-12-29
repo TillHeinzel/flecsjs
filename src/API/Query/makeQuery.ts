@@ -165,19 +165,42 @@ export function makeQuery<Ts extends AnyTerm[]>(
 ): QueryType<Ts> {
   const identifier = `query-${nextQueryIdentifier++}`;
   const serializedTerms = terms.map((term) => serializeTerm(term));
-  const expression = serializedTerms.join(", ");
+  // Flecs returns no results if a `not|` term follows a term with a toggleable
+  // component, so those filters go first.
+  const nativeOrder = [...serializedTerms.keys()].sort(
+    (a, b) =>
+      Number(isNotFrom(serializedTerms[b])) -
+      Number(isNotFrom(serializedTerms[a])),
+  );
+  const expression = nativeOrder.map((i) => serializedTerms[i]).join(", ");
+  // Flecs only supports cascade for cached queries.
+  const effectiveCacheKind =
+    cacheKind === "default" && /[(|]cascade\b/.test(expression)
+      ? "auto"
+      : cacheKind;
   if (
-    !backend.queryCreate(identifier, expression, cacheKindToNative(cacheKind))
+    !backend.queryCreate(
+      identifier,
+      expression,
+      cacheKindToNative(effectiveCacheKind),
+    )
   ) {
     throw new Error(`Unable to create query: ${expression}`);
   }
 
+  const termIndices: number[] = [];
+  let nextTermIndex = 0;
+  for (const i of nativeOrder) {
+    termIndices[i] = nextTermIndex;
+    nextTermIndex += countNativeTerms(serializedTerms[i]);
+  }
+
   const fields: { accessType: FieldAccessType; colId: number }[] = [];
-  let termIndex = 0;
   for (const [index, term] of terms.entries()) {
     if (isField(term)) {
       const accessType = term._getField()._getAccessorType();
       if (accessType !== "FilterOnly") {
+        const termIndex = termIndices[index];
         const colId = backend.queryTermField(identifier, termIndex);
         if (colId < 0) {
           throw new Error(`Unable to resolve query field ${termIndex}`);
@@ -185,7 +208,6 @@ export function makeQuery<Ts extends AnyTerm[]>(
         fields.push({ accessType, colId });
       }
     }
-    termIndex += countNativeTerms(serializedTerms[index]);
   }
 
   const buildAccessors = (
@@ -207,6 +229,10 @@ export function makeQuery<Ts extends AnyTerm[]>(
   };
 
   return new RuntimeQuery(backend, buildAccessors, identifier) as unknown as QueryType<Ts>;
+}
+
+function isNotFrom(serializedTerm: string): boolean {
+  return /^(\[[^\]]+\]\s*)?not\|/.test(serializedTerm);
 }
 
 function countNativeTerms(expression: string): number {
@@ -256,6 +282,7 @@ class RuntimeQuery {
       assertCurrent: () => void,
     ) => runtimeAccessor[],
     readonly identifier: string,
+    private readonly variables: ReadonlyMap<string, Entity> = new Map(),
   ) {}
 
   each(callback: (...fields: unknown[]) => void): void {
@@ -288,6 +315,11 @@ class RuntimeQuery {
       state,
     );
     try {
+      for (const [name, value] of this.variables) {
+        if (!this.backend.queryIterSetVar(pointer, name, value.entityId)) {
+          throw new Error(`Unable to set query variable "${name}"`);
+        }
+      }
       callback(iterator);
     } finally {
       state.pointer = 0;
@@ -300,8 +332,14 @@ class RuntimeQuery {
     }
   }
 
-  setVariable(name: string, value: Entity): never {
-    throw new Error("Query variables are not implemented");
+  /** Returns a copy of this query with the variable set; `this` is unchanged. */
+  setVariable(name: string, value: Entity): RuntimeQuery {
+    return new RuntimeQuery(
+      this.backend,
+      this.buildAccessors,
+      this.identifier,
+      new Map(this.variables).set(name.replace(/^\$/, ""), value),
+    );
   }
 }
 

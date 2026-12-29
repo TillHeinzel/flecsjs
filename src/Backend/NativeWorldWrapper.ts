@@ -38,7 +38,7 @@ export interface BackendWorld {
   entity(path: string): string;
   tag(path: string): string;
   lookup(path: string): string;
-  component(name: string): string;
+  component(name: string, defaultJson: string): string;
   enterModule(name: string): string;
   leaveModule(previousScope: string): void;
   pair(first: string, second: string): string;
@@ -72,6 +72,7 @@ export interface BackendWorld {
     cacheKind: number,
   ): boolean;
   queryIter(identifier: string): number;
+  queryIterSetVar(pointer: number, name: string, entity: string): boolean;
   queryIterNext(pointer: number): number;
   queryIterFini(pointer: number): boolean;
   queryTermField(identifier: string, termIndex: number): number;

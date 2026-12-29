@@ -60,10 +60,7 @@ export class World<
   };
 
   builtin = {
-    ...asBuiltinEntities(
-      ["DontSerializeComponentValues"],
-      this.backend,
-    ),
+    ...asBuiltinEntities(["DontSerializeComponentValues"], this.backend),
   };
 
   wildcard = wildcard;
@@ -80,7 +77,15 @@ export class World<
     name: string,
     schema: Schema,
   ): Component<z.infer<Schema>> {
-    return new Component(this.backend.component(name), this.backend, schema);
+    const fallback = schema.safeParse(undefined);
+    const defaultJson = fallback.success
+      ? (JSON.stringify(fallback.data) ?? "")
+      : "";
+    return new Component(
+      this.backend.component(name, defaultJson),
+      this.backend,
+      schema,
+    );
   }
 
   entity(path?: string): Entity {

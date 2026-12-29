@@ -175,7 +175,10 @@ class EntityBase {
   }
 
   isA(prototype: Entity | AnyComponent): this {
-    throw new Error("not implemented");
+    return this.add([
+      new Entity(".flecs.core.IsA", this.backend),
+      prototype,
+    ] as AnyIdWithExternals);
   }
 
   asComponent<Schema extends z.ZodType>(
